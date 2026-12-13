@@ -5,7 +5,7 @@ let deals = loadDeals();
 let tasks = loadTasks();
 let settings = loadKey("sellora-settings", START_SETTINGS);
 let role = loadKey("sellora-role", "rep");
-let activities = loadKey("sellora-activities", START_ACTIVITIES);
+let activities = loadKey("sellora-activities-v2", START_ACTIVITIES);
 let aiState = loadKey("sellora-ai", { hidden: [], added: [], emailSent: false });   // "rep" or "manager"
 
 // ---------- Top nav: tabs depend on the role ----------
@@ -40,7 +40,7 @@ function dealCard(d) {
       <div class="body-bold">${d.company}</div>
       <div class="caption muted">${d.title}</div>
       <div class="card-bottom">
-        <span class="number-mono">${money(d.value)}</span>
+        <span class="card-value">${money(d.value)}</span>
         ${d.attention ? '<span class="tag tag-hot">Attention</span>' : ""}
       </div>
     </a>`;
@@ -55,16 +55,16 @@ function pipelineScreen() {
     return `
       <section class="column ${stage === "Won" ? "column-won" : ""}">
         <header class="column-head">
-          <span class="title-h3">${stage}</span>
-          <span class="number-mono brand">${money(total)}</span>
+          <span class="col-title">${stage}</span>
+          <span class="brand col-total">${money(total)}</span>
         </header>
         ${list.map(dealCard).join("")}
       </section>`;
   }).join("");
   return `
     <div>
-      <h1 class="display-h2" style="margin:0">Pipeline</h1>
-      <div class="caption muted">${open.length} open deals · ${money(openTotal)} in play</div>
+      <h1 class="ov-title pipe-title">Pipeline</h1>
+      <div class="body-regular muted">${open.length} open deals · ${money(openTotal)} in play</div>
     </div>
     <div class="board">${columns}</div>`;
 }
@@ -83,69 +83,72 @@ function overviewScreen() {
   const wins = QUARTER.wonBefore + won.length, losses = QUARTER.lostBefore + lost.length;
   const winRate = Math.round(wins / (wins + losses) * 100);
   const overdueLeft = tasks.filter(t => t.overdue && !t.done).length;
+  const findDeal = id => deals.find(d => d.id === id);
 
+  // Needs attention: built from the real data
+  const att = (title, meta, tag, tagCls, button) => `
+    <div class="att-item"><div class="body-bold">${title}</div><div class="caption muted">${meta}</div>
+      <div class="att-btns"><span class="att-tag ${tagCls}">${tag}</span>${button}</div></div>`;
   const attention = [];
-  deals.filter(d => d.attention && d.stage !== "Won" && d.stage !== "Lost").forEach(d =>
-    attention.push(`<a class="attn" href="#deal/${d.id}"><span class="tag tag-hot">Needs follow-up</span>
-      <span class="body-bold">${d.company}</span><span class="caption muted">${d.title} · ${money(d.value)}</span></a>`));
-  deals.filter(d => d.quotation && d.quotation.status === "Pending").forEach(d =>
-    attention.push(`<a class="attn" href="#quote/${d.id}"><span class="tag tag-hot">Pending</span>
-      <span class="body-bold">Discount ${d.quotation.discount}% · ${d.company}</span><span class="caption muted">Waiting for Hany Fouad</span></a>`));
-  deals.filter(d => d.quotation && d.quotation.status === "Approved").forEach(d =>
-    attention.push(`<a class="attn" href="#quote/${d.id}"><span class="tag tag-good">Approved</span>
-      <span class="body-bold">Discount ${d.quotation.discount}% · ${d.company}</span><span class="caption muted">Ready to send</span></a>`));
+  deals.filter(d => d.attention && d.stage !== "Won" && d.stage !== "Lost" && !d.quotation).forEach(d =>
+    attention.push(att(`Stalled deal · ${d.company}`, `No next step · ${d.stage}`, "Stalled", "att-hot",
+      `<a class="btn btn-secondary att-btn" href="#deal/${d.id}">Add next step</a>`)));
+  deals.filter(d => d.quotation && ["Pending", "Approved", "Rejected"].includes(d.quotation.status)).forEach(d => {
+    const st = d.quotation.status;
+    attention.push(att(`Discount ${d.quotation.discount}% · ${d.company}`,
+      st === "Pending" ? "Waiting for manager approval since yesterday" : st === "Approved" ? "Approved by Hany Fouad · ready to send" : "Rejected by Hany Fouad",
+      st, st === "Pending" ? "att-hot" : st === "Approved" ? "att-good" : "att-bad",
+      `<a class="btn btn-secondary att-btn" href="#quote/${d.id}">${st === "Approved" ? "Send quotation" : "View request"}</a>`));
+  });
+  if (!decided.reminderQ1042) attention.push(att("Quote expires in 2 days · Nile Foods", "Q-1042 · EGP 185K", "Expiring", "att-bad",
+    `<button class="btn btn-secondary att-btn" onclick="sendReminder()">Send reminder</button>`));
+
+  const taskRow = t => {
+    const d = t.deal && findDeal(t.deal);
+    const note = d ? [t.note, d.stage === "Won" || d.stage === "Lost" ? d.stage : "", !t.note ? `${d.stage} · ${money(d.value)}` : ""].filter(Boolean).join(" · ") : t.note;
+    const right = t.done ? '<span class="att-tag att-good">Done ✓</span>'
+      : t.overdue ? `<button class="btn btn-primary task-btn" onclick="toggleTask('${t.id}')">${t.button}</button>`
+      : `${d ? `<span class="att-tag att-good">${d.stage}</span><a class="btn btn-secondary task-btn" href="#deal/${d.id}">Open deal</a>` : ""}`;
+    return `<div class="task2 ${t.overdue && !t.done ? "task2-overdue" : ""} ${t.done ? "task2-done" : ""}">
+      <span class="task2-time">${t.done && t.overdue ? "Done" : t.time}</span>
+      <div class="task2-text"><div class="body-bold">${t.type} · ${t.company}</div><div class="caption muted">${note}</div></div>
+      <div class="att-btns">${right}</div></div>`;
+  };
+  const left = tasks.filter(t => !t.done).length;
 
   return `
-    <div class="deal-header">
-      <div>
-        <h1 class="display-h2" style="margin:0">Good morning, Ahmed</h1>
-        <div class="caption muted">You have ${tasks.filter(t => !t.done).length} tasks left today${overdueLeft ? ` · ${overdueLeft} overdue` : ""}</div>
-      </div>
-      <a class="tag tag-ai" style="text-decoration:none" href="#ai">✦ ${AI_SUGGESTIONS.filter(x => !aiState.hidden.includes(x.id)).length} AI suggestions</a>
+    <div><a class="tag tag-ai ai-pill" href="#ai">✦ ${AI_SUGGESTIONS.filter(x => !aiState.hidden.includes(x.id)).length} AI suggestions</a></div>
+    <div class="an-head">
+      <div><h1 class="ov-title">Good morning, Ahmed</h1>
+        <div class="body-regular muted">${left} follow-ups today${overdueLeft ? ` · ${overdueLeft} overdue` : ""}</div></div>
+      <button class="btn btn-secondary ov-drop" onclick="alertNote('The demo has Quarter data only')">This quarter ▾</button>
     </div>
     <div class="kpis">
-      <section class="panel">
-        <div class="caption muted">CLOSED THIS QUARTER</div>
-        <div class="number-big">${money(closed)}</div>
-        <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
-        <div class="caption muted">${pct}% of ${money(QUARTER.target)} target</div>
-      </section>
-      <section class="panel">
-        <div class="caption muted">OPEN DEALS</div>
-        <div class="number-big">${open.length}</div>
-        <div class="caption muted">${money(open.reduce((s, d) => s + d.value, 0))} in play</div>
-      </section>
-      <section class="panel">
-        <div class="caption muted">WIN RATE</div>
-        <div class="number-big brand">${winRate}%</div>
-        <div class="caption muted">${wins} won of ${wins + losses} closed</div>
-      </section>
+      <section class="ov-kpi"><div class="muted">MY CLOSED REVENUE</div><div class="ov-big">${money(closed)}</div>
+        <div class="ov-bar"><div style="width:${pct}%"></div></div>
+        <div class="muted">${pct}% of ${money(QUARTER.target)} target</div></section>
+      <section class="ov-kpi"><div class="muted">MY OPEN DEALS</div><div class="ov-big">${open.length}</div>
+        <div class="muted">${money(open.reduce((s, d) => s + d.value, 0))} in pipeline</div></section>
+      <section class="ov-kpi"><div class="muted">MY WIN RATE</div><div class="ov-big brand">${winRate}%</div>
+        <div class="muted">${wins} won · ${losses} lost this quarter</div></section>
     </div>
-    <div class="two-cols">
-      <div class="col">
-        <section class="panel">
-          <div class="title-h3">Today</div>
-          ${tasks.map(t => `
-            <div class="task ${t.overdue && !t.done ? "task-overdue" : ""} ${t.done ? "task-done" : ""}">
-              <span class="task-time number-mono">${t.time}</span>
-              <span class="task-text">${t.text}</span>
-              ${t.done ? '<span class="tag tag-good">Done</span>'
-                       : `<button class="btn btn-small ${t.overdue ? "btn-primary" : "btn-secondary"}" onclick="toggleTask('${t.id}')">Mark done</button>`}
-            </div>`).join("")}
-        </section>
-      </div>
-      <div class="col col-side">
-        <section class="panel">
-          <div class="title-h3">Needs attention</div>
-          ${attention.join("") || '<p class="muted">All clear 🎉</p>'}
-        </section>
-      </div>
+    <div class="rep-row">
+      <section class="ov-card">
+        <div class="row-between"><span class="ov-card-title">Today</span><span class="tag tag-good">${left} tasks</span></div>
+        ${tasks.map(taskRow).join("")}
+      </section>
+      <section class="ov-card">
+        <div class="row-between"><span class="ov-card-title">Needs attention</span><span class="tag tag-hot">${attention.length}</span></div>
+        ${attention.join("") || '<p class="muted" style="margin:0">All clear 🎉</p>'}
+      </section>
     </div>`;
 }
+function sendReminder() { decided.reminderQ1042 = true; saveKey("sellora-decisions", decided); alertNote("Reminder sent to Nile Foods ✓"); show(); }
 function toggleTask(id) {
   const t = tasks.find(x => x.id === id);
   t.done = true;
   saveTasks(tasks);
+  if (t.button === "Log call") alertNote("Call logged ✓");
   show();
 }
 
@@ -174,178 +177,317 @@ function repRows() {
   ].sort((a, b) => b.closed - a.closed);
 }
 
-// ---------- Screen: 03 Manager Dashboard ----------
+// ---------- Screen: 03 Manager Dashboard (matches the Figma frame) ----------
+// Delta Retail's request is another rep's deal: its answer is saved here
+let decided = loadKey("sellora-decisions", {});
+function decideOther(key, answer) {
+  decided[key] = answer; saveKey("sellora-decisions", decided);
+  alertNote(answer === "Approved" ? "Approved ✓" : "Rejected. The rep will see it"); show();
+}
 function managerScreen() {
   const t = teamNumbers();
   const pct = Math.min(100, Math.round(t.closed / TEAM_TARGET * 100));
-  const pending = deals.filter(d => d.quotation && d.quotation.status === "Pending");
-  const decisions = pending.map(d => `
-    <div class="decision">
-      <div><span class="tag tag-hot">Discount request</span>
-        <div class="body-bold">${d.quotation.discount}% · ${d.company} · ${money(d.value)}</div>
-        <div class="caption muted">Rep: ${d.owner || "Ahmed Hassan"} · limit ${settings.repDiscountLimit}%</div></div>
-      <a class="btn btn-secondary btn-small" style="text-decoration:none" href="#quote/${d.id}">Review</a>
-    </div>`).join("");
+  const item = (title, name, meta, buttons) => `
+    <div class="dec-item"><div><div><b>${title}</b> · ${name}</div><div class="caption muted">${meta}</div></div>
+      <div class="dec-btns">${buttons}</div></div>`;
+  const items = [];
+  deals.filter(d => d.quotation && d.quotation.status === "Pending").forEach(d => items.push(item(
+    "Discount request", d.company, `${d.quotation.discount}% · ${money(d.value)} · Rep: ${(d.owner || "Ahmed Hassan").split(" ")[0]}`,
+    `<button class="btn btn-outline-brand" onclick="rejectDiscount('${d.id}')">Reject</button>
+     <button class="btn btn-primary btn-lg" onclick="approveDiscount('${d.id}')">Approve</button>`)));
+  if (!decided.deltaRetail) items.push(item("Discount request", "Delta Retail", "15% · EGP 180K · waiting 1 day",
+    `<button class="btn btn-outline-brand" onclick="decideOther('deltaRetail','Rejected')">Reject</button>
+     <button class="btn btn-primary btn-lg" onclick="decideOther('deltaRetail','Approved')">Approve</button>`));
+  deals.filter(d => d.attention && d.stage !== "Won" && d.stage !== "Lost" && !d.quotation).forEach(d => items.push(item(
+    "Needs follow-up", d.company, `${d.stage} · ${money(d.value)} · no next action`,
+    `<a class="btn btn-outline-brand btn-lg" href="#deal/${d.id}">View deal</a>`)));
+  // Revenue vs Target, per week (bar height = % of the weekly target)
+  const weeks = [75, 94, 69, 78];
+  const ov = tasks.filter(x => x.overdue && !x.done).length;
+  const ahmedOpen = deals.filter(d => d.stage !== "Won" && d.stage !== "Lost").length;
+  const team = [
+    { name: "Ahmed H.", closed: t.ahmed.closed, open: ahmedOpen, overdue: ov, won: t.ahmed.won, lost: t.ahmed.lost },
+    { name: "Sara M.",  closed: 510000, open: 5, overdue: 0, won: 4, lost: 4 },
+    { name: "Omar K.",  closed: 310000, open: 7, overdue: 3, won: 2, lost: 3 },
+  ];
+  const big = n => "EGP " + (n / 1000000).toFixed(2) + "M";
   return `
-    <div><h1 class="display-h2" style="margin:0">Good morning, Hany</h1>
-      <div class="caption muted">${pending.length ? pending.length + " decision" + (pending.length > 1 ? "s" : "") + " waiting for you" : "No decisions waiting"}</div></div>
-    <div class="kpis">
-      <section class="panel"><div class="caption muted">TEAM CLOSED · Q4</div><div class="number-big">${money(t.closed)}</div>
-        <div class="bar"><div class="bar-fill" style="width:${pct}%"></div></div>
-        <div class="caption muted">${pct}% of ${money(TEAM_TARGET)} target</div></section>
-      <section class="panel"><div class="caption muted">OPEN PIPELINE</div><div class="number-big">${money(t.open)}</div>
-        <div class="caption muted">All reps</div></section>
-      <section class="panel"><div class="caption muted">WEIGHTED</div><div class="number-big brand">${money(t.weighted)}</div>
-        <div class="caption muted">Value × chance of closing</div></section>
+    <div class="an-head">
+      <div><h1 class="ov-title">Overview</h1><div class="body-regular muted">Q4 2026 · Oct 1 – Dec 9</div></div>
+      <button class="btn btn-secondary ov-drop" onclick="alertNote('The demo has Quarter data only')">This quarter ▾</button>
     </div>
-    <div class="two-cols">
-      <div class="col">
-        <section class="panel"><div class="title-h3">Decisions</div>
-          ${decisions || '<p class="muted" style="margin:0">Nothing to approve 🎉</p>'}</section>
-      </div>
-      <div class="col col-side">
-        <section class="panel"><div class="row-between"><span class="title-h3">Team</span><a class="link caption" href="#team">View all</a></div>
-          ${repRows().map(r => `<div class="list-row"><span>${r.name}</span><span class="number-mono">${money(r.closed)}</span></div>`).join("")}
-        </section>
-      </div>
-    </div>`;
+    <div class="kpis">
+      <section class="ov-kpi"><div class="muted">Closed revenue</div><div class="ov-big">${big(t.closed)}</div>
+        <div class="ov-bar"><div style="width:${pct}%"></div></div>
+        <div class="brand">${pct}% of EGP ${(TEAM_TARGET / 1000000).toFixed(1)}M target</div></section>
+      <section class="ov-kpi"><div class="muted">Open pipeline</div><div class="ov-big">${big(t.open)}</div>
+        <div class="muted">${ahmedOpen + 12} open deals</div></section>
+      <section class="ov-kpi"><div class="muted">Weighted forecast</div><div class="ov-big brand">${big(t.weighted)}</div>
+        <div class="muted">Closed + probability-weighted</div></section>
+    </div>
+    <div class="ov-row">
+      <section class="ov-card">
+        <div class="ov-card-title">Needs your decision today <span class="tag tag-hot">${items.length}</span></div>
+        ${items.join("") || '<p class="muted" style="margin:0">Nothing waiting for you 🎉</p>'}
+      </section>
+      <section class="ov-card">
+        <div class="row-between"><span class="ov-card-title">Revenue vs Target</span>
+          <span class="legend"><span><i class="dot dot-round fill-brand"></i>Actual</span><span><i class="dot dot-round fill-track"></i>Target</span></span></div>
+        <div class="ov-chart">
+          ${weeks.map((w, i) => `<div class="ov-week"><div class="ov-bars"><div class="fill-brand" style="height:${w}%"></div><div class="fill-track" style="height:100%"></div></div><span>Week ${i + 1}</span></div>`).join("")}
+        </div>
+      </section>
+    </div>
+    <section class="ov-card">
+      <a class="ov-card-title link-plain" href="#team">Team overview</a>
+      <table class="table ov-table">
+        <tr><th>Rep</th><th>Closed</th><th>Open deals</th><th>Overdue follow-ups</th><th>Win rate</th></tr>
+        ${team.map(r => `<tr><td>${r.name}</td><td>${money(r.closed)}</td><td>${r.open}</td>
+          <td><span class="tag ${r.overdue ? "tag-hot" : "tag-good"}">${r.overdue}</span></td>
+          <td>${Math.round(r.won / (r.won + r.lost) * 100)}%</td></tr>`).join("")}
+      </table>
+    </section>`;
 }
 
 // ---------- Screen: 11 Analytics ----------
 function analyticsScreen() {
   const t = teamNumbers();
+  // Lost reasons: the 12 from before + any deal you mark lost
   const reasons = { ...LOST_BEFORE };
   deals.filter(d => d.stage === "Lost").forEach(d => reasons[d.lostReason] = (reasons[d.lostReason] || 0) + 1);
   const totalLost = Object.values(reasons).reduce((a, b) => a + b, 0);
-  const max = Math.max(...Object.values(reasons));
-  const top = Object.entries(reasons).sort((a, b) => b[1] - a[1])[0];
+  const sorted = Object.entries(reasons).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  const LABEL = { "No budget": "No budget right now", "No response": "No response from client" };
+  const label = r => LABEL[r] || r;
   const winRate = Math.round(t.won / (t.won + t.lost) * 100);
+  const avgDeal = t.closed / t.won;
   const forecast = t.closed + t.weighted;
+  const gap = Math.max(0, TEAM_TARGET - forecast);
+  const pct = n => n / TEAM_TARGET * 100;
+  // Pipeline conversion: deals that reached each stage this quarter (Won = live)
+  const funnel = [["Lead", 64], ["Qualified", 41], ["Proposal", 27], ["Negotiation", 18], ["Won", t.won]];
+  // Months: Oct + Nov are closed months, Dec = whatever is won so far
+  const months = [["Oct", 520000], ["Nov", 480000], ["Dec (so far)", t.closed - 1000000]];
+  const mMax = Math.max(...months.map(m => m[1]));
+  const reps = repRows().map(r => ({ ...r, cycle: { "Sara Mahmoud": 34, "Ahmed Hassan": 41, "Omar Khaled": 40 }[r.name] }));
+  const short = n => n.split(" ")[0] + " " + n.split(" ")[1][0] + ".";
+  const num = n => n.toLocaleString("en-US");
+  const kpi = (lab, value, sub, cls = "") => `
+    <section class="an-kpi"><div class="caption">${lab}</div><div class="an-big ${cls}">${value}</div><div class="caption">${sub}</div></section>`;
   return `
-    <div><h1 class="display-h2" style="margin:0">Analytics</h1><div class="caption muted">Q4 · whole team</div></div>
-    <div class="kpis kpis-4">
-      <section class="panel"><div class="caption muted">WIN RATE</div><div class="number-big brand">${winRate}%</div><div class="caption muted">${t.won} won · ${t.lost} lost</div></section>
-      <section class="panel"><div class="caption muted">LOST DEALS</div><div class="number-big" style="color:var(--color-status-bad)">${t.lost}</div><div class="caption muted">This quarter</div></section>
-      <section class="panel"><div class="caption muted">Q4 FORECAST</div><div class="number-big">${money(forecast)}</div><div class="caption muted">Closed + weighted · target ${money(TEAM_TARGET)}</div></section>
+    <div class="an-head">
+      <div><h1 class="display-h2" style="margin:0">Analytics</h1><div class="caption">Q4 2026 · Oct 1 – Dec 9 · whole team</div></div>
+      <div class="an-actions">
+        <div class="seg">${["Month", "Quarter", "Year"].map(p => `<button class="seg-btn ${p === "Quarter" ? "on" : ""}" onclick="${p === "Quarter" ? "" : "alertNote('The demo has Quarter data only')"}">${p}</button>`).join("")}</div>
+        <button class="btn btn-secondary btn-tall" onclick="alertNote('Export is not part of the demo')">Export</button>
+      </div>
     </div>
-    <div class="two-cols">
-      <div class="col">
-        <section class="panel"><div class="title-h3">Why we lose deals</div>
-          ${Object.entries(reasons).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).map(([r, n]) => `
-            <div class="bar-row"><span class="bar-label">${r}</span>
-              <div class="bar bar-thick"><div class="bar-fill ${r === top[0] ? "bar-bad" : "bar-muted"}" style="width:${n / max * 100}%"></div></div>
-              <span class="number-mono">${n} · ${Math.round(n / totalLost * 100)}%</span></div>`).join("")}
-          <div class="insight">💡 "${top[0]}" is the top reason (${Math.round(top[1] / totalLost * 100)}%). Check the discount rules in Team &amp; Settings.</div>
-        </section>
-      </div>
-      <div class="col col-side">
-        <section class="panel"><div class="row-between"><span class="title-h3">By rep</span><a class="link caption" href="#team">Team</a></div>
-          ${repRows().map(r => `<div class="list-row"><span>${r.name}</span>
-            <span class="caption muted">${r.won} won / ${r.lost} lost · ${Math.round(r.won / (r.won + r.lost) * 100)}%</span>
-            <span class="number-mono">${money(r.closed)}</span></div>`).join("")}
-        </section>
-      </div>
+    <div class="an-kpis">
+      ${kpi("Win rate", winRate + "%", `${t.won} won · ${t.lost} lost`)}
+      ${kpi("Avg deal size", money(avgDeal), "Won deals only")}
+      ${kpi("Avg sales cycle", "38 days", "lead to won")}
+      ${kpi("Lost deals", t.lost, "This quarter", "bad")}
+    </div>
+    <div class="an-grid">
+      <section class="an-card">
+        <div><div class="title-h3">Lost reasons</div><div class="caption">${totalLost} lost deals · from the Lost reason form</div></div>
+        <div class="an-rows">
+          ${sorted.map(([r, n], i) => `
+            <div class="lost-row"><span>${label(r)}</span>
+              <div class="track"><div class="fill ${i === 0 ? "fill-bad" : "fill-gray"}" style="width:${n / totalLost * 100}%"></div></div>
+              <span class="an-val">${n} · ${Math.round(n / totalLost * 100)}%</span></div>`).join("")}
+        </div>
+        <div class="an-insight"><b>${sorted[0][0] === "Price too high" ? "Price" : label(sorted[0][0])} is the top reason.</b> Worth reviewing the rep discount limit (${settings.repDiscountLimit}%).</div>
+      </section>
+
+      <section class="an-card">
+        <div><div class="title-h3">Pipeline conversion</div><div class="caption">Deals that reached each stage this quarter</div></div>
+        <div class="an-rows funnel">
+          ${funnel.map(([s, n]) => `
+            <div class="funnel-row ${s === "Won" ? "won" : ""}"><span>${s}</span>
+              <div class="track track-tall"><div class="fill ${s === "Won" ? "fill-brand" : "fill-soft"}" style="width:${n / 64 * 100}%"></div></div>
+              <span class="an-val">${n}</span></div>`).join("")}
+        </div>
+        <div class="caption">Biggest drop: Lead → Qualified (23 deals).</div>
+      </section>
+
+      <section class="an-card">
+        <div><div class="title-h3">Q4 forecast</div><div class="caption">Won + weighted open deals vs target</div></div>
+        <div class="row-between"><span><b>EGP ${(forecast / 1000000).toFixed(2)}M</b> forecast</span><span class="muted">Target <b class="ink">${(TEAM_TARGET / 1000000).toFixed(2)}M</b></span></div>
+        <div class="stack">
+          <div class="fill-brand" style="width:${pct(t.closed)}%"></div>
+          <div class="fill-soft" style="width:${pct(Math.min(t.weighted, TEAM_TARGET - t.closed))}%"></div>
+        </div>
+        <div class="legend caption">
+          <span><i class="dot fill-brand"></i>Won ${money(t.closed).replace("EGP ", "")}</span>
+          <span><i class="dot fill-soft"></i>Weighted open ${money(t.weighted).replace("EGP ", "")}</span>
+          <span><i class="dot fill-track"></i>Gap ${(gap / 1000000).toFixed(2)}M</span>
+        </div>
+        <div class="months">
+          ${months.map(([m, v]) => `<div class="month"><b>${money(v).replace("EGP ", "")}</b><div class="month-bar" style="height:${v / mMax * 80}px"></div><span class="muted">${m}</span></div>`).join("")}
+        </div>
+      </section>
+
+      <section class="an-card">
+        <div><div class="title-h3">By rep</div><div class="caption">Who wins, and how fast</div></div>
+        <table class="table rep-table">
+          <tr><th>Rep</th><th class="num">Won (EGP)</th><th class="num">Won / Lost</th><th class="num">Win rate</th><th class="num">Avg cycle</th></tr>
+          ${reps.map(r => `<tr><td class="caption-bold">${short(r.name)}</td><td class="num">${num(r.closed)}</td><td class="num">${r.won} / ${r.lost}</td>
+            <td class="num">${Math.round(r.won / (r.won + r.lost) * 100)}%</td><td class="num">${r.cycle} d</td></tr>`).join("")}
+          <tr class="total"><td class="caption">Team</td><td class="num">${num(t.closed)}</td><td class="num">${t.won} / ${t.lost}</td><td class="num">${winRate}%</td><td class="num">38 d</td></tr>
+        </table>
+      </section>
     </div>`;
 }
 
 // ---------- Screen: 12 Team & Settings ----------
 function teamScreen() {
+  const t = teamNumbers();
   const total = MEMBERS.reduce((s, m) => s + m.target, 0);
-  const toggle = (key, label) => `<div class="list-row"><span>${label}</span>
+  const city = { "Sara Mahmoud": "Alexandria", "Omar Khaled": "Giza", "Ahmed Hassan": "Cairo" };
+  const won = { "Sara Mahmoud": 510000, "Omar Khaled": 310000, "Ahmed Hassan": t.ahmed.closed };
+  const short = n => n.includes(" ") && !n.endsWith(".") ? n.split(" ")[0] + " " + n.split(" ")[1][0] + "." : n;
+  const av = n => n.split(" ").map(w => w[0]).join("").slice(0, 2);
+  const row = (avatar, name, sub, role, target, w, limit, status, invite) => `<tr>
+    <td><div class="comp-name"><span class="avatar comp-av ${invite ? "av-gray" : ""}">${avatar}</span><div><div class="ord-co">${name}</div><div class="caption muted">${sub}</div></div></div></td>
+    <td class="center"><span class="status-pill ${role === "Manager" ? "att-good" : "st-muted"} role-pill">${role}</span></td>
+    <td class="num">${num(target)}</td><td class="num">${w}</td><td class="num">${limit}</td>
+    <td><span class="status-pill ${invite ? "att-hot" : "att-good"} st-small">${status}</span></td>
+    <td class="num"><button class="dots" onclick="alertNote('Member options are not part of the demo')">⋯</button></td></tr>`;
+  const toggle = (key, title, sub) => `<div class="rule"><div><div class="body-bold">${title}</div><div class="caption muted">${sub}</div></div>
     <label class="switch"><input type="checkbox" ${settings[key] ? "checked" : ""} onchange="setSetting('${key}', this.checked)"><span></span></label></div>`;
+  const numRule = (key, title, sub, unit) => `<div class="rule"><div><div class="body-bold">${title}</div><div class="caption muted">${sub}</div></div>
+    <label class="rule-box"><input type="number" min="0" max="365" value="${settings[key]}" onchange="setSetting('${key}', Number(this.value))">${unit}</label></div>`;
   return `
-    <div><h1 class="display-h2" style="margin:0">Team &amp; Settings</h1><div class="caption muted">Changes here change the app for everyone</div></div>
-    <div class="two-cols">
-      <div class="col">
-        <section class="panel"><div class="title-h3">Team · Q4 targets</div>
-          <table class="table"><tr><th>Name</th><th>Role</th><th>Status</th><th class="num">Q4 target</th></tr>
-            ${MEMBERS.map(m => `<tr><td class="body-bold">${m.name}</td><td>${m.role}</td>
-              <td>${m.status === "Active" ? '<span class="tag tag-good">Active</span>' : '<span class="tag tag-hot">Invite sent</span>'}</td>
-              <td class="num number-mono">${money(m.target)}</td></tr>`).join("")}
-            <tr><td class="body-bold">Total</td><td></td><td></td><td class="num number-mono body-bold">${money(total)}</td></tr>
-          </table></section>
-      </div>
-      <div class="col col-side">
-        <section class="panel"><div class="title-h3">Sales rules</div>
-          <div class="list-row"><span>Rep discount limit</span>
-            <span><input class="num-input" type="number" min="0" max="30" value="${settings.repDiscountLimit}" onchange="setSetting('repDiscountLimit', Number(this.value))"> %</span></div>
-          ${toggle("lostReasonRequired", "Lost reason required")}
-          ${toggle("nextStepRequired", "Next step required")}
-          <div class="list-row"><span>Inactive after</span><span class="number-mono">${settings.inactiveDays} days</span></div>
-          <div class="list-row"><span>Follow-up lost deals after</span><span class="number-mono">${settings.followUpDays} days</span></div>
-          <div class="caption muted">Try it: set the limit to 12% and Fresh Mart's quotation can be sent without approval.</div>
-        </section>
-      </div>
+    <div class="an-head"><div><h1 class="ov-title">Team &amp; Settings</h1>
+      <div class="body-regular muted">3 reps · 1 invite pending · Q4 target EGP ${(total / 1000000).toFixed(2)}M</div></div>
+      <button class="btn btn-primary qa-btn" onclick="alertNote('Inviting reps is not part of the demo')">+ Invite rep</button></div>
+    <div class="set-tabs">${["Team", "Sales rules", "Pipeline stages", "Company"].map((x, i) => `<button class="${i === 0 ? "on" : ""}" onclick="${i === 1 ? "document.getElementById('rules').scrollIntoView({behavior:'smooth'})" : i === 0 ? "" : "alertNote('This tab is not part of the demo')"}">${x}</button>`).join("")}</div>
+    <div class="deal-cols">
+      <section class="ov-card col ord-card team-card">
+        <table class="table team-table">
+          <tr><th>Member</th><th class="center">Role</th><th class="num">Q4 target (EGP)</th><th class="num">Won so far</th><th class="num">Discount limit</th><th>Status</th><th></th></tr>
+          ${row("HF", "You", "Sales Manager", "Manager", TEAM_TARGET, num(t.closed), "Approves", "Active")}
+          ${MEMBERS.map(m => m.status === "Active"
+            ? row(av(m.name), short(m.name), city[m.name], "Sales rep", m.target, num(won[m.name]), settings.repDiscountLimit + "%", "Active")
+            : row("NA", m.name, "nour.a@company.com", "Sales rep", m.target, "–", settings.repDiscountLimit + "%", "Invite sent", true)).join("")}
+        </table>
+        <div class="caption muted">Rep targets add up to the team target: ${MEMBERS.map(m => m.target / 1000000 + "M").join(" + ")} = ${(total / 1000000).toFixed(2)}M.</div>
+      </section>
+      <section class="ov-card deal-side" id="rules"><div class="ov-card-title">Sales rules</div>
+        ${numRule("repDiscountLimit", "Rep discount limit", "Above this, the manager must approve (06 Quotation)", "%")}
+        ${toggle("lostReasonRequired", "Lost reason required", "Reps must pick a reason (10 Lost reason)")}
+        ${toggle("nextStepRequired", "Next step required", "Every deal and activity needs a next step (05, 09)")}
+        ${numRule("inactiveDays", "Flag inactive companies after", 'Shows "No activity" on 07 Companies', "d")}
+        ${numRule("followUpDays", "Follow-up after a lost deal", "Default reminder in the Lost reason form", "d")}
+      </section>
     </div>`;
 }
-function setSetting(key, value) { settings[key] = value; saveKey("sellora-settings", settings); alertNote("Saved ✓"); }
+function setSetting(key, value) { settings[key] = value; saveKey("sellora-settings", settings); alertNote("Saved ✓"); show(); }
 
 // ============ Phase 3 screens ============
 const searchState = { orders: "", ordersTab: "All", companies: "", acts: "All" };
 function onSearch(key, value) { searchState[key] = value; show(); const el = document.getElementById("search-" + key); if (el) { el.focus(); el.setSelectionRange(value.length, value.length); } }
 
-// ---------- 04 Orders ----------
+// ---------- 04 Orders (matches the Figma frame) ----------
 function orderStatusTag(st) {
-  const cls = st.startsWith("Late") ? "tag-hot" : st === "Delivered" ? "tag-muted" : st === "Out for delivery" ? "tag-good"
-            : st === "Preparing" ? "tag-warn" : "tag-blue";
-  return `<span class="tag ${cls}">${st}</span>`;
+  const cls = st.startsWith("Late") ? "att-hot" : st === "Delivered" ? "st-muted" : st === "Out for delivery" ? "att-good"
+            : st === "Preparing" ? "st-warn" : "st-blue";
+  return `<span class="status-pill ${cls}">${st}</span>`;
 }
+const ORDERS_PER_PAGE = 8;
 function ordersScreen() {
   const tabs = ["All", "Confirmed", "Preparing", "Out for delivery", "Delivered", "Needs attention"];
-  const inTab = (o, t) => t === "All" || (t === "Needs attention" ? o.attention : o.status === t);
+  const inTab = (o, t) => t === "All" || (t === "Needs attention" ? o.attention : (o.group || o.status) === t);
   const q = searchState.orders.toLowerCase();
   const list = ORDERS.filter(o => inTab(o, searchState.ordersTab))
                      .filter(o => !q || (o.id + o.company + o.deal).toLowerCase().includes(q));
+  const pages = Math.max(1, Math.ceil(list.length / ORDERS_PER_PAGE));
+  const page = Math.min(searchState.ordersPage || 1, pages);
+  const rows = list.slice((page - 1) * ORDERS_PER_PAGE, page * ORDERS_PER_PAGE);
+  const info = c => COMPANIES.find(x => x.name === c) || { type: "Customer", city: "Egypt" };
+  const payCls = p => p === "Paid" ? "brand" : p.startsWith("Overdue") ? "bad-text" : "";
+  const go = n => `searchState.ordersPage=${n}; show()`;
   return `
-    <div class="deal-header"><div><h1 class="display-h2" style="margin:0">Orders</h1>
-      <div class="caption muted">${ORDERS.length} orders · ${ORDERS.filter(o => o.attention).length} need attention</div></div></div>
-    <div class="chips">${tabs.map(t => `<button class="chip ${searchState.ordersTab === t ? "on" : ""} ${t === "Needs attention" ? "chip-hot" : ""}"
-        onclick="searchState.ordersTab='${t}'; show()">${t} <b>${ORDERS.filter(o => inTab(o, t)).length}</b></button>`).join("")}</div>
-    <section class="panel">
-      <input id="search-orders" class="search" placeholder="Search order or company" value="${searchState.orders}" oninput="onSearch('orders', this.value)">
-      <table class="table">
-        <tr><th>Order</th><th>Company</th><th>From deal</th><th class="num">Value (EGP)</th><th>Delivery</th><th>Status</th><th>Payment</th></tr>
-        ${list.map(o => `<tr class="${o.attention ? "row-attn" : ""}">
-          <td class="number-mono">${o.id}</td><td><a class="link body-bold" href="#company/${encodeURIComponent(o.company)}">${o.company}</a></td>
-          <td>${o.deal}</td><td class="num number-mono">${num(o.value)}</td><td>${o.delivery}</td><td>${orderStatusTag(o.status)}</td>
-          <td style="${o.payment.startsWith("Overdue") ? "color:var(--color-status-bad);font-weight:600" : ""}">${o.payment}</td></tr>`).join("")
+    <div class="an-head"><div><h1 class="ov-title">Orders</h1>
+      <div class="body-regular muted">${ORDERS.length} orders this month · ${ORDERS.filter(o => o.attention).length} need attention</div></div>
+      <button class="btn btn-secondary ov-drop" onclick="alertNote('Export is not part of the demo')">Export</button></div>
+    <div class="ord-bar">
+      ${tabs.map(t => `<button class="ord-tab ${searchState.ordersTab === t ? "on" : ""} ${t === "Needs attention" ? "hot" : ""}"
+        onclick="searchState.ordersTab='${t}'; searchState.ordersPage=1; show()">${t} <b>${ORDERS.filter(o => inTab(o, t)).length}</b></button>`).join("")}
+      <label class="ord-search"><input id="search-orders" placeholder="Search order or company" value="${searchState.orders}" oninput="searchState.ordersPage=1; onSearch('orders', this.value)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></label>
+    </div>
+    <section class="ov-card ord-card">
+      <table class="table ord-table">
+        <tr><th>Order</th><th>Company</th><th>From deal</th><th class="num">Value (EGP)</th><th>Delivery</th><th class="center">Status</th><th>Payment</th></tr>
+        ${rows.map(o => `<tr class="${o.attention ? "ord-attn" : ""}">
+          <td>${o.id}</td>
+          <td><a class="link-plain" href="#company/${encodeURIComponent(o.company)}"><div class="ord-co">${o.company}</div><div class="caption muted">${info(o.company).type} · ${info(o.company).city}</div></a></td>
+          <td>${o.deal}</td><td class="num">${num(o.value)}</td><td>${o.delivery}</td><td class="center">${orderStatusTag(o.status)}</td>
+          <td class="${payCls(o.payment)}">${o.payment}</td></tr>`).join("")
           || `<tr><td colspan="7" class="muted">No orders match.</td></tr>`}
       </table>
-    </section>`;
+    </section>
+    <div class="row-between muted">
+      <span>Showing ${list.length ? (page - 1) * ORDERS_PER_PAGE + 1 : 0}–${(page - 1) * ORDERS_PER_PAGE + rows.length} of ${list.length} orders</span>
+      <span class="pager"><button ${page === 1 ? "disabled" : ""} onclick="${go(page - 1)}">‹</button>
+        ${Array.from({ length: pages }, (_, i) => `<button class="${i + 1 === page ? "on" : ""}" onclick="${go(i + 1)}">${i + 1}</button>`).join("")}
+        <button ${page === pages ? "disabled" : ""} onclick="${go(page + 1)}">›</button></span>
+    </div>`;
 }
 
 // ---------- 07 Companies ----------
 function companyStats(name) {
   const ds = deals.filter(d => d.company === name);
   const open = ds.filter(d => d.stage !== "Won" && d.stage !== "Lost");
-  return { open: open.length, pipeline: open.reduce((s, d) => s + d.value, 0), orders: ORDERS.filter(o => o.company === name).length };
+  const c = COMPANIES.find(x => x.name === name) || {};
+  const live = ds.length > 0;
+  return { open: live ? open.length : c.open || 0, pipeline: live ? open.reduce((s, d) => s + d.value, 0) : c.pipeline || 0,
+           orders: ORDERS.filter(o => o.company === name).length };
 }
 function allCompanies() {
   const names = new Set(COMPANIES.map(c => c.name));
   const extra = deals.filter(d => !names.has(d.company)).map(d => ({ name: d.company, type: "Customer", city: "Egypt", lastActivity: "This week" }));
   return COMPANIES.concat(extra.filter((c, i, a) => a.findIndex(x => x.name === c.name) === i));
 }
+const COMPANIES_PER_PAGE = 12;
 function companiesScreen() {
   const q = searchState.companies.toLowerCase();
+  const f = searchState.compFilter || "My companies";
   const all = allCompanies();
-  const list = all.filter(c => !q || (c.name + c.type + c.city).toLowerCase().includes(q));
+  const pass = c => f === "Has open deal" ? companyStats(c.name).open > 0 : f === "No activity 30d+" ? c.inactive : true;
+  const list = all.filter(pass).filter(c => !q || (c.name + c.type + c.city + (c.contact || "")).toLowerCase().includes(q));
+  const pages = Math.max(1, Math.ceil(list.length / COMPANIES_PER_PAGE));
+  const page = Math.min(searchState.compPage || 1, pages);
+  const rows = list.slice((page - 1) * COMPANIES_PER_PAGE, page * COMPANIES_PER_PAGE);
   const withOpen = all.filter(c => companyStats(c.name).open > 0).length;
+  const go = n => `searchState.compPage=${n}; show()`;
+  const k = n => n ? Math.round(n / 1000) + "K" : "–";
   return `
-    <div><h1 class="display-h2" style="margin:0">Companies</h1>
-      <div class="caption muted">${all.length} companies · ${withOpen} with open deals</div></div>
-    <section class="panel">
-      <input id="search-companies" class="search" placeholder="Search by name or city" value="${searchState.companies}" oninput="onSearch('companies', this.value)">
-      <table class="table">
-        <tr><th>Company</th><th>Type · City</th><th class="num">Open pipeline</th><th class="num">Orders</th><th>Last activity</th></tr>
-        ${list.map(c => { const st = companyStats(c.name); return `<tr class="clickable" onclick="location.hash='#company/${encodeURIComponent(c.name)}'">
-          <td><span class="avatar avatar-sm">${c.name.split(" ").map(w => w[0]).join("").slice(0, 2)}</span> <span class="body-bold">${c.name}</span></td>
-          <td class="muted">${c.type} · ${c.city}</td>
-          <td class="num number-mono">${st.pipeline ? money(st.pipeline) : "—"}</td>
-          <td class="num number-mono">${st.orders || "—"}</td>
-          <td>${c.inactive ? `<span class="tag tag-hot">No activity ${c.lastActivity.replace(" ago", "")}</span>` : c.lastActivity}</td></tr>`; }).join("")
+    <div class="an-head"><div><h1 class="ov-title">Companies</h1>
+      <div class="body-regular muted">${all.length} companies · ${withOpen} with open deals</div></div>
+      <button class="btn btn-primary qa-btn" onclick="alertNote('Adding companies is not part of the demo')">+ Add company</button></div>
+    <div class="ord-bar">
+      <label class="ord-search comp-search"><input id="search-companies" placeholder="Search by name or city" value="${searchState.companies}" oninput="searchState.compPage=1; onSearch('companies', this.value)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></label>
+      ${["My companies", "All", "Has open deal", "No activity 30d+"].map(t => `<button class="ord-tab comp-tab ${f === t ? "on" : ""}" onclick="searchState.compFilter='${t}'; searchState.compPage=1; show()">${t}</button>`).join("")}
+    </div>
+    <section class="ov-card ord-card comp-card">
+      <table class="table comp-table">
+        <tr><th>Company</th><th>Main contact</th><th class="num">Open deals</th><th class="num">Pipeline (EGP)</th><th class="num">Last activity</th></tr>
+        ${rows.map(c => { const st = companyStats(c.name); return `<tr class="clickable" onclick="location.hash='#company/${encodeURIComponent(c.name)}'">
+          <td><div class="comp-name"><span class="avatar comp-av">${(w => w[0][0] + w[w.length - 1][0])(c.name.split(" "))}</span>
+            <div><div class="ord-co">${c.name}</div><div class="caption muted">${c.type} · ${c.city}</div></div></div></td>
+          <td>${c.contact || "–"}</td><td class="num">${st.open}</td><td class="num">${k(st.pipeline)}</td>
+          <td class="num">${c.inactive ? `<span class="att-tag att-hot comp-tag">No activity ${c.lastActivity.replace(" days ago", "d")}</span>` : c.lastActivity}</td></tr>`; }).join("")
           || `<tr><td colspan="5" class="muted">No companies match.</td></tr>`}
       </table>
-    </section>`;
+    </section>
+    <div class="row-between muted">
+      <span class="pager"><button ${page === 1 ? "disabled" : ""} onclick="${go(page - 1)}">‹</button>
+        ${Array.from({ length: pages }, (_, i) => `<button class="${i + 1 === page ? "on" : ""}" onclick="${go(i + 1)}">${i + 1}</button>`).join("")}
+        <button ${page === pages ? "disabled" : ""} onclick="${go(page + 1)}">›</button></span>
+      <span>Showing ${list.length ? (page - 1) * COMPANIES_PER_PAGE + 1 : 0}–${(page - 1) * COMPANIES_PER_PAGE + rows.length} of ${list.length} companies</span>
+    </div>`;
 }
 
 // ---------- 08 Company profile ----------
@@ -355,117 +497,167 @@ function companyScreen(name) {
   if (!c) return comingSoon("Company not found");
   const ds = deals.filter(d => d.company === name);
   const past = name === "Fresh Mart" ? FRESH_MART.pastDeals : [];
-  const rows = ds.map(d => ({ title: d.title, note: d.quotation ? d.quotation.id + " · discount " + d.quotation.status.toLowerCase() : "", value: d.value, stage: d.stage, date: d.closeDate || "—", href: "#deal/" + d.id })).concat(past);
+  const rows = ds.map(d => ({ title: d.title, note: d.quotation ? d.quotation.id + " · discount " + d.quotation.status.toLowerCase() : d.stage === "Lost" ? "Lost reason: " + (d.lostReason || "").toLowerCase() : "", value: d.value, stage: d.stage, date: d.closeDate || "Dec 31", href: "#deal/" + d.id })).concat(past);
   const won = rows.filter(r => r.stage === "Won"), lost = rows.filter(r => r.stage === "Lost");
   const open = rows.filter(r => r.stage !== "Won" && r.stage !== "Lost");
-  const winRate = won.length + lost.length ? Math.round(won.length / (won.length + lost.length) * 100) + "%" : "—";
-  const stageTag = st => st === "Won" ? '<span class="tag tag-good">Won</span>' : st === "Lost" ? '<span class="tag tag-bad">Lost</span>' : `<span class="tag tag-good">${st}</span>`;
-  const contacts = (ds.find(d => d.contacts) || {}).contacts || [];
-  const acts = activities.filter(a => a.company === name).slice(0, 4);
+  const st = companyStats(name);
+  const winRate = won.length + lost.length ? Math.round(won.length / (won.length + lost.length) * 100) + "%" : "–";
+  const pillCls = s => s === "Lost" ? "att-bad" : "att-good";
+  const contacts = (ds.find(d => d.contacts) || {}).contacts || (c.contact ? [{ name: c.contact, role: "Main contact" }] : []);
+  const acts = ds.flatMap(d => (d.activity || []).map(a => ({ ...a, sub: a.text.startsWith("Call") ? (a.sub || "").replace(" on the large order", "") : d.title }))).slice(0, 3);
+  const initials = (w => w[0][0] + w[w.length - 1][0])(name.split(" "));
+  const owner = name === "Fresh Mart" ? "" : " · Owner Ahmed H.";
   return `
-    <div class="caption muted"><a class="link" href="#companies">Companies</a> / ${name}</div>
-    <div class="deal-header"><div><h1 class="display-h2" style="margin:0">${name}</h1>
-      <div class="caption muted">${name === "Fresh Mart" ? FRESH_MART.meta : c.type + " · " + c.city}</div></div>
-      <div class="row-gap"><button class="btn btn-secondary" onclick="location.hash='#activities'">Log activity</button></div></div>
+    <div class="deal-header"><div>
+      <div class="comp-name"><span class="avatar comp-av">${initials}</span><h1 class="ov-title">${name}</h1></div>
+      <div class="body-regular muted" style="margin-top:6px">${name === "Fresh Mart" ? FRESH_MART.meta : c.type + " · " + c.city + owner}</div></div>
+      <div class="row-gap"><a class="btn btn-secondary qa-btn link-plain" href="#activities">Log activity</a>
+        <button class="btn btn-primary qa-btn" onclick="alertNote('Creating deals is not part of the demo')">+ New deal</button></div></div>
     <div class="kpis">
-      <section class="panel"><div class="caption muted">WON REVENUE</div><div class="number-big">${money(won.reduce((s, r) => s + r.value, 0))}</div><div class="caption muted">${won.length} won deals</div></section>
-      <section class="panel"><div class="caption muted">OPEN DEALS</div><div class="number-big">${open.length}</div><div class="caption muted">${open.length ? money(open.reduce((s, r) => s + r.value, 0)) + " in progress" : "None"}</div></section>
-      <section class="panel"><div class="caption muted">WIN RATE</div><div class="number-big brand">${winRate}</div><div class="caption muted">${won.length} of ${won.length + lost.length} closed deals</div></section>
+      <section class="ov-kpi"><div class="muted">WON REVENUE</div><div class="ov-big">${won.length ? money(won.reduce((s, r) => s + r.value, 0)) : "EGP 0"}</div><div class="muted">${won.length} won deals</div></section>
+      <section class="ov-kpi"><div class="muted">OPEN DEALS</div><div class="ov-big">${st.open}</div>
+        <div class="muted">${open.length ? money(open.reduce((s, r) => s + r.value, 0)) + " in " + open[0].stage : st.pipeline ? money(st.pipeline) + " in pipeline" : "None"}</div></section>
+      <section class="ov-kpi"><div class="muted">WIN RATE</div><div class="ov-big brand">${winRate}</div><div class="muted">${won.length} of ${won.length + lost.length} closed deals</div></section>
     </div>
-    <div class="two-cols">
+    <div class="deal-cols">
       <div class="col">
-        <section class="panel"><div class="title-h3">Deals</div>
-          <table class="table"><tr><th>Deal</th><th>Stage</th><th class="num">Value (EGP)</th><th>Date</th></tr>
-          ${rows.map(r => `<tr ${r.href ? `class="clickable" onclick="location.hash='${r.href}'"` : ""}><td><div class="body-bold">${r.title}</div><div class="caption muted">${r.note}</div></td>
-            <td>${stageTag(r.stage)}</td><td class="num number-mono">${num(r.value)}</td><td>${r.date}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No deals yet.</td></tr>'}
+        <section class="ov-card"><div class="row-between"><span class="ov-card-title">Deals</span><a class="btn btn-secondary pill-btn" href="#pipeline">View all</a></div>
+          <table class="table q-table co-deals"><tr><th>Deal</th><th class="center">Stage</th><th class="num">Value (EGP)</th><th>Date</th></tr>
+          ${rows.map(r => `<tr ${r.href ? `class="clickable" onclick="location.hash='${r.href}'"` : ""}><td><div class="ord-co">${r.title}</div><div class="caption muted">${r.note}</div></td>
+            <td class="center"><span class="status-pill ${pillCls(r.stage)}">${r.stage}</span></td><td class="num">${num(r.value)}</td><td>${r.date}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No deals in the pipeline yet.</td></tr>'}
           </table></section>
-        <section class="panel"><div class="title-h3">Activity</div>
-          ${acts.map(a => `<div class="list-row"><span>${a.title}</span><span class="caption muted">${a.time}</span></div>`).join("") || '<p class="muted" style="margin:0">No activity yet.</p>'}</section>
+        <section class="ov-card"><div class="row-between"><span class="ov-card-title">Activity</span><a class="btn btn-secondary pill-btn" href="#activities">View all</a></div>
+          ${acts.map(a => `<div class="act-row act-line"><span class="act-icon">${a.icon || "•"}</span>
+            <div class="task2-text"><div class="body-bold">${a.text}</div><div class="caption muted">${a.sub || ""}</div></div><span class="caption muted">${a.date}</span></div>`).join("")
+            || '<p class="muted" style="margin:0">No activity yet.</p>'}</section>
       </div>
-      <div class="col col-side">
-        <section class="panel"><div class="title-h3">Contacts</div>
-          ${contacts.map(p => `<div class="list-row"><span class="body-bold">${p.name}</span><span class="caption muted">${p.role}</span></div>`).join("") || '<p class="muted" style="margin:0">No contacts yet.</p>'}</section>
-        ${name === "Fresh Mart" ? `<section class="panel"><div class="title-h3">Terms</div>
-          ${FRESH_MART.terms.map(t => `<div class="list-row"><span class="muted">${t[0]}</span><span class="body-bold">${t[1]}</span></div>`).join("")}</section>` : ""}
+      <div class="col deal-side">
+        <section class="ov-card"><div class="row-between"><span class="ov-card-title">Contacts</span><button class="btn btn-secondary" onclick="alertNote('Adding contacts is not part of the demo')">+ Add</button></div>
+          ${contacts.map(p => `<div class="contact-row"><span class="avatar">${p.name.split(" ").map(w => w[0]).join("")}</span>
+            <div class="task2-text"><div class="body-bold">${p.name}</div><div class="caption muted">${p.role}</div></div>
+            <button class="btn btn-secondary" onclick="alertNote('Calling ${p.name}…')">Call</button></div>`).join("") || '<p class="muted" style="margin:0">No contacts yet.</p>'}</section>
+        ${name === "Fresh Mart" ? `<section class="ov-card"><div class="ov-card-title">Terms</div>
+          ${FRESH_MART.terms.map(t => `<div class="info-row"><span class="muted">${t[0]}</span><b>${t[1]}</b></div>`).join("")}</section>` : ""}
       </div>
     </div>`;
 }
 
 // ---------- 09 Activities ----------
+const logState = { id: null, type: "CALL" };
 function activitiesScreen() {
   const types = { All: null, Calls: "CALL", Meetings: "MEET", Visits: "VISIT", Emails: "EMAIL", "Follow-ups": "F/UP" };
-  const list = activities.filter(a => !types[searchState.acts] || a.type === types[searchState.acts]);
-  const groups = ["Overdue", "Today", "Tomorrow", "Later"];
-  const done = activities.filter(a => a.done).length, overdue = activities.filter(a => a.group === "Overdue" && !a.done).length;
+  const q = (searchState.actsQ || "").toLowerCase();
+  const list = activities.filter(a => !types[searchState.acts] || a.type === types[searchState.acts])
+                         .filter(a => !q || (a.title + a.company).toLowerCase().includes(q));
+  const groups = [["Overdue", "OVERDUE"], ["Today", "Today · Wed Dec 9"], ["Tomorrow", "Tomorrow · Thu Dec 10"], ["Later", "Later this week"]];
+  const doneN = DONE_EARLIER_THIS_WEEK + activities.filter(a => a.done).length;
+  const todo = activities.filter(a => !a.done).length, overdue = activities.filter(a => a.group === "Overdue" && !a.done).length;
+  const pct = Math.round(doneN / (doneN + todo) * 100);
+  const sub = a => `${a.company}${a.extra ? " · " + a.extra : ""}${a.link ? ` · ${a.link.kind} <a class="link body-bold" href="${a.link.href}">${a.link.label}</a>` : ""}`;
+  const row = (a, g) => `<div class="act2 ${g === "Overdue" && !a.done ? "act2-overdue" : ""} ${a.done ? "act2-done" : ""}">
+      <button class="check ${a.done ? "on" : ""}" title="Mark done" onclick="${a.done ? "" : `startLog('${a.id}')`}">${a.done ? "✓" : ""}</button>
+      <span class="act2-time">${a.time}</span><span class="type-circle">${a.type}</span>
+      <div class="task2-text"><div class="act2-title">${a.title}</div><div class="caption muted act2-sub">${sub(a)}</div></div>
+      <div class="att-btns">${a.done ? `<button class="btn btn-secondary task-btn" onclick="alertNote(${JSON.stringify(a.notes || "Logged ✓").replace(/"/g, "&quot;")})">View notes</button>`
+        : `${g === "Overdue" ? `<button class="btn btn-secondary task-btn" onclick="rescheduleAct('${a.id}')">Reschedule</button>` : ""}<button class="btn btn-primary task-btn act-log" onclick="startLog('${a.id}')">Log</button>`}</div></div>`;
+  const pending = logState.id && activities.find(a => a.id === logState.id);
+  const options = allCompanies().map(c => { const d = deals.find(x => x.company === c.name && x.stage !== "Won" && x.stage !== "Lost"); return d ? `${c.name} · ${d.title}` : c.name; });
+  const chosen = pending ? options.find(o => o.split(" · ")[0] === pending.company) : "Fresh Mart · Q4 restock";
+  const typeBtns = [["CALL", "Call"], ["MEET", "Meeting"], ["VISIT", "Visit"], ["EMAIL", "Email"]];
   return `
-    <div><h1 class="display-h2" style="margin:0">Activities</h1>
-      <div class="caption muted">This week · ${activities.length - done} to do · ${overdue} overdue</div></div>
-    <div class="chips">${Object.keys(types).map(t => `<button class="chip ${searchState.acts === t ? "on" : ""}" onclick="searchState.acts='${t}'; show()">${t} <b>${activities.filter(a => !types[t] || a.type === types[t]).length}</b></button>`).join("")}</div>
-    <div class="two-cols">
-      <div class="col">
-        ${groups.map(g => { const items = list.filter(a => a.group === g); if (!items.length) return "";
-          return `<section class="panel"><div class="title-h3" ${g === "Overdue" ? 'style="color:var(--color-accent-hot)"' : ""}>${g} <span class="caption muted">${items.length}</span></div>
-          ${items.map(a => `<div class="task ${g === "Overdue" && !a.done ? "task-overdue" : ""} ${a.done ? "task-done" : ""}">
-            <span class="task-time number-mono">${a.time}</span><span class="type-dot">${a.type}</span>
-            <span class="task-text"><span class="body-bold">${a.title}</span><br><span class="caption muted">${a.company}${a.link ? ` · <a class="link" href="${a.link.href}">${a.link.label}</a>` : ""}</span></span>
-            ${a.done ? '<span class="tag tag-good">Done</span>' : `<button class="btn btn-small btn-secondary" onclick="doneActivity('${a.id}')">Log</button>`}
-          </div>`).join("")}</section>`; }).join("")}
-      </div>
-      <div class="col col-side">
-        <section class="panel"><div class="title-h3">Your week</div>
-          <div class="kpi-mini"><div><b class="number-big">${done}</b><br><span class="caption muted">Done</span></div>
-            <div><b class="number-big">${activities.length - done}</b><br><span class="caption muted">To do</span></div>
-            <div><b class="number-big" style="color:var(--color-accent-hot)">${overdue}</b><br><span class="caption muted">Overdue</span></div></div></section>
-        <section class="panel"><div class="title-h3">Log activity</div>
-          <select id="f-type" class="field"><option>CALL</option><option>MEET</option><option>VISIT</option><option>EMAIL</option></select>
-          <select id="f-company" class="field">${allCompanies().map(c => `<option>${c.name}</option>`).join("")}</select>
-          <input id="f-what" class="field" placeholder="What happened">
-          <input id="f-next" class="field" placeholder="Next step ${settings.nextStepRequired ? "(required)" : "(optional)"}">
-          <div id="f-error" class="caption" style="color:var(--color-status-bad)"></div>
-          <button class="btn btn-primary" onclick="saveActivity()">Save activity</button>
+    <div class="an-head"><div><h1 class="ov-title">Activities</h1>
+      <div class="body-regular muted">This week · ${todo} to do · ${overdue} overdue</div></div>
+      <button class="btn btn-primary qa-btn" onclick="startLog(null)">+ Log activity</button></div>
+    <div class="ord-bar">
+      ${Object.keys(types).map(t => `<button class="ord-tab ${(searchState.acts || "All") === t ? "on" : ""}" onclick="searchState.acts='${t}'; show()">${t} <b>${activities.filter(a => !types[t] || a.type === types[t]).length}</b></button>`).join("")}
+      <label class="ord-search"><input id="search-actsQ" placeholder="Search activity or company" value="${searchState.actsQ || ""}" oninput="onSearch('actsQ', this.value)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></label>
+    </div>
+    <div class="deal-cols">
+      <section class="ov-card col act-list">
+        ${groups.map(([g, label]) => { const items = list.filter(a => a.group === g); if (!items.length) return "";
+          return `<div class="act-group ${g === "Overdue" ? "hot" : ""}">${label} <span class="count">${items.length}</span></div>${items.map(a => row(a, g)).join("")}`; }).join("")
+          || '<p class="muted" style="margin:0">No activities match.</p>'}
+      </section>
+      <div class="col deal-side">
+        <section class="ov-card"><div class="ov-card-title">Your week</div>
+          <div class="week-boxes"><div><b>${doneN}</b><span>Done</span></div><div><b>${todo}</b><span>To do</span></div><div class="hot"><b>${overdue}</b><span>Overdue</span></div></div>
+          <div class="ov-bar"><div style="width:${pct}%"></div></div>
+          <div class="muted">${doneN} of ${doneN + todo} done this week</div></section>
+        <section class="ov-card" id="log-card"><div class="ov-card-title">Log activity</div>
+          ${pending ? `<div class="caption muted">Logging: <b class="ink">${pending.title}</b></div>` : ""}
+          <div class="log-types">${typeBtns.map(([v, l]) => `<button class="log-type ${logState.type === v ? "on" : ""}" onclick="logState.type='${v}'; show(); document.getElementById('log-card').scrollIntoView()">${l}</button>`).join("")}</div>
+          <label class="caption muted">Company · Deal</label>
+          <select id="f-company" class="field">${options.map(o => `<option ${o === chosen ? "selected" : ""}>${o}</option>`).join("")}</select>
+          <label class="caption muted">What happened</label>
+          <textarea id="f-what" class="field" placeholder="Agreed on 12% if the manager approves."></textarea>
+          <label class="caption muted">Next step ${settings.nextStepRequired ? '<i class="hot-text">(required)</i>' : "(optional)"}</label>
+          <div class="row-gap"><input id="f-next" class="field" placeholder="Follow up on discount approval"><input id="f-date" class="field date-field" value="Dec 11"></div>
+          <div id="f-error" class="caption bad-text"></div>
+          <div class="row-gap" style="justify-content:flex-end"><button class="btn btn-secondary qa-btn" onclick="logState.id=null; show()">Cancel</button>
+            <button class="btn btn-primary qa-btn" onclick="saveActivity()">Save activity</button></div>
         </section>
       </div>
     </div>`;
 }
-function doneActivity(id) { activities.find(a => a.id === id).done = true; saveKey("sellora-activities", activities); show(); }
+function startLog(id) {
+  logState.id = id;
+  const a = id && activities.find(x => x.id === id);
+  if (a) logState.type = a.type === "F/UP" ? "CALL" : a.type;
+  show();
+  const card = document.getElementById("log-card"); card.scrollIntoView({ behavior: "smooth" });
+  document.getElementById("f-what").focus();
+}
+function rescheduleAct(id) {
+  const a = activities.find(x => x.id === id); a.group = "Tomorrow"; a.time = "10:00";
+  saveKey("sellora-activities-v2", activities); alertNote("Moved to tomorrow ✓"); show();
+}
+function doneActivity(id) { activities.find(a => a.id === id).done = true; saveKey("sellora-activities-v2", activities); show(); }
 function saveActivity() {
   const what = document.getElementById("f-what").value.trim(), next = document.getElementById("f-next").value.trim();
+  const date = document.getElementById("f-date").value.trim() || "Tomorrow";
   if (!what) { document.getElementById("f-error").textContent = "Write what happened."; return; }
   if (settings.nextStepRequired && !next) { document.getElementById("f-error").textContent = "Next step is required (Team & Settings rule)."; return; }
-  const company = document.getElementById("f-company").value, type = document.getElementById("f-type").value;
-  activities.unshift({ id: "a" + Date.now(), group: "Today", time: "Now", type, title: what, company, link: null, done: true });
-  if (next) activities.push({ id: "n" + Date.now(), group: "Tomorrow", time: "Tmrw", type: "F/UP", title: next, company, link: null, done: false });
-  saveKey("sellora-activities", activities);
+  const company = document.getElementById("f-company").value.split(" · ")[0], type = logState.type;
+  const pending = logState.id && activities.find(a => a.id === logState.id);
+  if (pending) { pending.done = true; pending.notes = what; }
+  else activities.unshift({ id: "a" + Date.now(), group: "Today", time: "Now", type, title: what, company, link: null, done: true, notes: what });
+  if (next) activities.push({ id: "n" + Date.now(), group: "Later", time: date, type: "F/UP", title: next, company, link: null, done: false });
+  saveKey("sellora-activities-v2", activities);
   const d = deals.find(x => x.company === company && x.stage !== "Won" && x.stage !== "Lost");
-  if (d) { (d.activity = d.activity || []).unshift({ text: type + " · " + what, date: "Today" }); saveDeals(deals); }
+  if (d) { (d.activity = d.activity || []).unshift({ icon: "✓", text: { CALL: "Call", MEET: "Meeting", VISIT: "Visit", EMAIL: "Email" }[type] + " logged", sub: what, date: "Today" });
+           if (next) { d.next = { title: "Next step · " + date, note: next }; d.attention = false; } d.lastActivity = "today"; saveDeals(deals); }
+  logState.id = null;
   alertNote("Activity saved ✓"); show();
 }
 
 // ---------- 13 AI Next actions ----------
 function aiScreen() {
   const list = AI_SUGGESTIONS.filter(s => !aiState.hidden.includes(s.id));
+  const sub = { s1: 'Order <a class="link" href="#orders">O-1052</a> · EGP 54,000', s2: 'Deal <a class="link body-bold" href="#deal/d6">Q4 restock</a> · EGP 310,000', s3: "Company · no open deal" };
+  const draftOpen = !aiState.hidden.includes("s1");
   return `
-    <div class="deal-header"><div><span class="tag tag-ai">✦ AI suggestions</span>
-      <h1 class="display-h2" style="margin:4px 0 0">Next best actions</h1>
-      <div class="caption muted">${list.length} suggestions for today · prepared examples, not a live AI</div></div></div>
-    <div class="two-cols">
+    <div><span class="tag tag-ai ai-pill">✦ AI suggestions</span></div>
+    <div class="an-head"><div><h1 class="ov-title ai-title">Next best actions</h1>
+      <div class="body-regular muted">${list.length} suggestion${list.length === 1 ? "" : "s"} for today · updated 8:00 AM</div></div>
+      <button class="btn btn-secondary ov-drop" onclick="alertNote('Prepared examples built from your data: overdue payments, pending approvals, inactive companies. Not a live AI.')">How this works</button></div>
+    <div class="deal-cols">
       <div class="col">
-        ${list.map(s => `<section class="panel ai-card">
-          <div class="row-between"><span class="title-h3">${s.title}</span><span class="tag ${s.priority === "High" ? "tag-bad" : "tag-hot"}">${s.priority}${s.priority === "High" ? " priority" : ""}</span></div>
-          <div class="caption muted">${s.sub}</div>
-          <div class="why"><b>Why this?</b><ul>${s.why.map(w => `<li>${w}</li>`).join("")}</ul></div>
+        ${list.map(s => `<section class="ov-card ai2 ${s.id === "s1" && !aiState.emailSent ? "selected" : ""}">
+          <div class="row-between" style="align-items:flex-start"><div><div class="act2-title ai2-title">${s.title}</div><div class="muted">${sub[s.id]}</div></div>
+            <span class="muted">${s.priority === "High" ? "High priority" : s.priority}</span></div>
+          <div class="why2"><b>Why this?</b><ul>${s.why.map(w => `<li>${w}</li>`).join("")}</ul></div>
           <div class="row-gap">
-            ${s.action === "draft" ? (aiState.emailSent ? '<span class="tag tag-good">Email sent ✓</span>' : `<button class="btn btn-primary btn-small" onclick="document.getElementById('draft').scrollIntoView({behavior:'smooth'})">Review draft</button>`)
-              : aiState.added.includes(s.id) ? '<span class="tag tag-good">Added to Activities ✓</span>'
-              : `<button class="btn btn-primary btn-small" onclick="aiAdd('${s.id}')">Add to Activities</button>`}
-            <button class="btn btn-secondary btn-small" onclick="aiHide('${s.id}')">Not now</button>
-          </div></section>`).join("") || '<section class="panel"><p class="muted" style="margin:0">All done for today 🎉</p></section>'}
+            ${s.action === "draft" ? (aiState.emailSent ? '<span class="att-tag att-good">Email sent ✓</span>' : `<button class="btn btn-primary qa-btn" onclick="document.getElementById('draft').scrollIntoView({behavior:'smooth'})">Review draft</button>`)
+              : aiState.added.includes(s.id) ? '<span class="att-tag att-good">Added to Activities ✓</span>'
+              : `<button class="btn btn-primary qa-btn" onclick="aiAdd('${s.id}')">Add to Activities</button>`}
+            <button class="btn btn-secondary qa-btn" onclick="aiHide('${s.id}')">Not now</button>
+          </div></section>`).join("") || '<section class="ov-card"><p class="muted" style="margin:0">All done for today 🎉</p></section>'}
       </div>
-      <div class="col col-side">
-        <section class="panel" id="draft"><div class="row-between"><span class="title-h3">Draft email</span><span class="tag tag-ai">✦ Written by AI</span></div>
-          <div class="caption muted">To: Accounts · Seoudi Corner</div>
-          <div class="caption muted">Subject: Payment reminder: Order O-1052</div>
-          <textarea id="draft-text" style="min-height:190px">Hello,
+      ${draftOpen ? `<section class="ov-card deal-side" id="draft"><div class="row-between"><span class="ov-card-title">Draft email</span><span class="tag tag-ai ai-pill">✦ Written by AI</span></div>
+        <label class="caption muted">To</label><input class="field" value="Accounts · Seoudi Corner">
+        <label class="caption muted">Subject</label><input class="field" value="Payment reminder: Order O-1052">
+        <label class="caption muted">Message (you can edit)</label>
+        <textarea id="draft-text" class="field draft-text">Hello,
 
 A friendly reminder that payment for order O-1052 (EGP 54,000, delivered Oct 28) is now 12 days past the agreed 30-day terms.
 
@@ -473,10 +665,15 @@ Could you share the expected payment date?
 
 Thank you,
 Ahmed</textarea>
-          <div class="chips"><span class="chip">Order O-1052</span><span class="chip">Payment terms: 30 days</span><span class="chip">Reminder history: none</span></div>
-          ${aiState.emailSent ? '<span class="tag tag-good">Sent ✓</span>' : `<button class="btn btn-primary" onclick="aiSend()">Send email</button>`}
-        </section>
-      </div>
+        <label class="caption muted">Based on</label>
+        <div class="chips"><span class="chip">Order O-1052</span><span class="chip">Payment terms: 30 days</span><span class="chip">Reminder history: none</span></div>
+        <div class="row-gap" style="align-items:center"><span class="muted">Was this useful?</span>
+          <button class="thumb ${aiState.useful === true ? "on" : ""}" onclick="aiState.useful=true; saveAi(); alertNote('Thanks for the feedback'); show()">👍</button>
+          <button class="thumb ${aiState.useful === false ? "on" : ""}" onclick="aiState.useful=false; saveAi(); alertNote('Thanks, we will improve it'); show()">👎</button></div>
+        <div class="row-gap" style="justify-content:flex-end">
+          ${aiState.emailSent ? '<span class="att-tag att-good">Sent ✓ · logged in Activities</span>' : `<button class="btn btn-secondary qa-btn" onclick="alertNote('This demo uses a prepared draft, so Regenerate gives the same text')">Regenerate</button>
+          <button class="btn btn-primary qa-btn" onclick="aiSend()">Send email</button>`}</div>
+      </section>` : ""}
     </div>`;
 }
 function saveAi() { saveKey("sellora-ai", aiState); }
@@ -484,13 +681,13 @@ function aiHide(id) { aiState.hidden.push(id); saveAi(); show(); }
 function aiAdd(id) {
   const s = AI_SUGGESTIONS.find(x => x.id === id);
   activities.push({ id: "ai" + Date.now(), group: "Today", time: "Next", type: s.activity.type, title: s.activity.title, company: s.activity.company, link: null, done: false });
-  saveKey("sellora-activities", activities);
+  saveKey("sellora-activities-v2", activities);
   aiState.added.push(id); saveAi(); alertNote("Added to Activities ✓"); show();
 }
 function aiSend() {
   aiState.emailSent = true; saveAi();
-  activities.unshift({ id: "e" + Date.now(), group: "Today", time: "Now", type: "EMAIL", title: "Payment reminder sent (AI draft, reviewed)", company: "Seoudi Corner", link: { label: "Order O-1052", href: "#orders" }, done: true });
-  saveKey("sellora-activities", activities);
+  activities.unshift({ id: "e" + Date.now(), group: "Today", time: "Now", type: "EMAIL", title: "Payment reminder sent (AI draft, reviewed)", company: "Seoudi Corner", link: { kind: "Order", label: "O-1052", href: "#orders" }, done: true, notes: "AI draft reviewed and sent." });
+  saveKey("sellora-activities-v2", activities);
   alertNote("Email sent ✓ and logged in Activities"); show();
 }
 
@@ -498,60 +695,88 @@ function aiSend() {
 function dealScreen(id) {
   const d = deals.find(x => x.id === id);
   if (!d) return comingSoon("Deal not found");
-  const stageIndex = STAGES.indexOf(d.stage);
-  const stageBar = STAGES.map((st, i) => `
-    <div class="stage ${d.stage === "Lost" ? "" : (i <= stageIndex ? "stage-done" : "")}">${st}</div>`).join("");
   const isOpen = d.stage !== "Won" && d.stage !== "Lost";
-  const statusTag = d.stage === "Lost" ? `<span class="tag tag-bad">Lost · ${d.lostReason}</span>`
-                  : d.stage === "Won"  ? `<span class="tag tag-good">Won</span>`
-                  : `<span class="tag tag-good">${d.stage}</span>`;
-  const prob = d.probability || 50;
+  const at = STAGES.indexOf(d.stage);
+  const steps = ["Lead", "Qualified", "Proposal", "Negotiation"].map((st, i) => {
+    const cls = !isOpen ? "st-past" : i < at ? "st-past" : i === at ? "st-now" : "st-next";
+    return `<div class="stage2 ${cls}">${st}</div>`;
+  }).join("") + `<div class="stage2 ${d.stage === "Won" ? "st-now" : d.stage === "Lost" ? "st-lost" : "st-next"}">${isOpen ? "Won / Lost" : d.stage}</div>`;
+  const prob = d.stage === "Won" ? 100 : d.stage === "Lost" ? 0 : d.probability || STAGE_PROBABILITY[d.stage];
+  const owner = (d.owner || "Ahmed Hassan").split(" ");
+  const qPill = st => `<span class="att-tag ${st === "Pending" ? "att-hot" : st === "Approved" ? "att-good" : st === "Rejected" ? "att-bad" : "st-muted"}">${st}</span>`;
+  const nextCard = !isOpen ? `<div class="na-box na-empty"><div class="muted">This deal is ${d.stage.toLowerCase()}. No next action needed.</div></div>`
+    : d.next ? `<div class="na-box"><div><div class="body-bold">${d.next.title}</div><div class="caption muted">${d.next.note}</div></div>
+        <div class="att-btns"><button class="btn btn-secondary na-btn brand" onclick="rescheduleNext('${d.id}')">Reschedule</button>
+        <button class="btn btn-primary na-btn" onclick="doneNext('${d.id}')">Mark done</button></div></div>`
+    : `<div class="na-box na-form"><input id="next-input" class="field" placeholder="What is the next step? e.g. Call Mona to confirm the price">
+        <button class="btn btn-primary na-btn" onclick="saveNext('${d.id}')">Save next step</button></div>`;
   return `
-    <div class="caption muted"><a class="link" href="#pipeline">Pipeline</a> / ${d.company} · ${d.title}</div>
+    <div class="caption muted"><a class="link-plain muted" href="#pipeline">Pipeline</a> <span class="ink">/ ${d.company} · ${d.title}</span></div>
     <div class="deal-header">
       <div>
-        <h1 class="display-h2" style="margin:0">${d.title} ${statusTag}</h1>
-        <div class="muted"><a class="link" href="#company/${encodeURIComponent(d.company)}">${d.company}</a> · ${money(d.value)}</div>
+        <h1 class="ov-title">${d.company} · ${d.title}</h1>
+        <div class="caption muted deal-meta">
+          <span>Value <b class="ink">${money(d.value)}</b></span><span>Close by <b class="ink">${d.closeDate || "Dec 31"}</b></span>
+          <span>Owner ${owner[0]} ${owner[1][0]}.</span><span>Last activity ${d.lastActivity || "this week"}</span></div>
       </div>
       ${isOpen ? `<div class="row-gap">
-        <button class="btn btn-secondary" onclick="openLostModal('${d.id}')">Mark lost</button>
-        <button class="btn btn-primary" onclick="markWon('${d.id}')">Mark won</button>
-      </div>` : ""}
+        <button class="btn btn-secondary deal-lost" onclick="openLostModal('${d.id}')">Mark as lost</button>
+        <button class="btn btn-primary deal-won" onclick="markWon('${d.id}')">Mark as won</button></div>` : ""}
     </div>
-    <div class="stage-bar">${stageBar}</div>
-    <div class="two-cols">
+    <div class="stage-bar2">${steps}</div>
+    <div class="deal-cols">
       <div class="col">
-        <section class="panel">
-          <div class="title-h3">Next action</div>
-          <div class="next-action">${d.nextAction || "Plan the next step for this deal"}</div>
-        </section>
-        <section class="panel">
-          <div class="title-h3">Activity</div>
+        <section class="ov-card"><div class="row-between"><span class="ov-card-title">Next action</span><span class="tag tag-good">Required</span></div>${nextCard}</section>
+        <section class="ov-card">
+          <div class="row-between"><span class="ov-card-title">Activity</span><a class="btn btn-secondary btn-small pill" href="#activities">+ Log activity</a></div>
           ${(d.activity || []).map(a => `
-            <div class="list-row"><span>${a.text}</span><span class="caption muted">${a.date}</span></div>`).join("")
-            || '<p class="muted">No activity yet.</p>'}
+            <div class="act-row"><span class="act-icon">${a.icon || "•"}</span>
+              <div class="task2-text"><div class="body-bold">${a.text}</div>${a.sub ? `<div class="caption muted">${a.sub}</div>` : ""}</div>
+              ${a.kind === "discount" && d.quotation ? qPill(d.quotation.status) : `<span class="caption muted">${a.date}</span>`}</div>`).join("")
+            || '<p class="muted" style="margin:0">No activity yet.</p>'}
         </section>
       </div>
-      <div class="col col-side">
-        <section class="panel">
-          <div class="title-h3">Deal info</div>
-          <div class="list-row"><span class="muted">Value</span><span class="number-mono">${money(d.value)}</span></div>
-          <div class="list-row"><span class="muted">Probability</span><span class="number-mono">${prob}%</span></div>
-          <div class="list-row"><span class="muted">Weighted</span><span class="number-mono brand">${money(d.value * prob / 100)}</span></div>
-          <div class="list-row"><span class="muted">Owner</span><span>${d.owner || "Ahmed Hassan"}</span></div>
+      <div class="col deal-side">
+        <section class="ov-card">
+          <div class="ov-card-title">Deal info</div>
+          <div class="info-row"><span class="muted">Company</span><a class="link-plain body-bold" href="#company/${encodeURIComponent(d.company)}">${d.company}</a></div>
+          <div class="info-row"><span class="muted">Probability</span><b>${prob}%</b></div>
+          <div class="info-row"><span class="muted">Weighted value</span><b>${money(d.value * prob / 100)}</b></div>
+          <div class="info-row"><span class="muted">Created</span><b>${d.created || "Nov 2"}</b></div>
         </section>
-        ${d.contacts ? `<section class="panel">
-          <div class="title-h3">Contacts</div>
-          ${d.contacts.map(c => `<div class="list-row"><span class="body-bold">${c.name}</span><span class="caption muted">${c.role}</span></div>`).join("")}
+        ${d.contacts ? `<section class="ov-card">
+          <div class="row-between"><span class="ov-card-title">Contacts</span><button class="btn btn-secondary" onclick="alertNote('Adding contacts is not part of the demo')">+ Add</button></div>
+          ${d.contacts.map(c => `<div class="contact-row"><span class="avatar">${c.name.split(" ").map(w => w[0]).join("")}</span>
+            <div class="task2-text"><div class="body-bold">${c.name}</div><div class="caption muted">${c.role}</div></div>
+            <button class="btn btn-secondary" onclick="alertNote('Calling ${c.name}…')">Call</button></div>`).join("")}
         </section>` : ""}
-        ${d.quotation ? `<section class="panel">
-          <div class="title-h3">Quotation</div>
-          <div class="list-row"><span class="number-mono">${d.quotation.id}</span>${quoteTag(d.quotation.status)}</div>
-          <a class="btn btn-secondary" style="text-align:center;text-decoration:none" href="#quote/${d.id}">Open quotation</a>
+        ${d.quotation ? `<section class="ov-card">
+          <div class="ov-card-title">Quotation</div>
+          <div class="att-item"><div class="body-bold">${d.quotation.id} · ${money(d.value)}</div>
+            <div class="caption muted">${d.quotation.discount}% discount · ${{ Pending: "needs manager approval", Approved: "approved, ready to send", Rejected: "rejected by manager", Draft: "draft" }[d.quotation.status] || ""}</div>
+            <div class="row-between" style="margin-top:6px">${qPill(d.quotation.status)}<a class="btn btn-secondary att-btn" href="#quote/${d.id}">Open quotation</a></div></div>
         </section>` : ""}
       </div>
     </div>
     <div id="modal-root"></div>`;
+}
+function rescheduleNext(id) {
+  const d = deals.find(x => x.id === id);
+  d.next.title = d.next.title.replace("Today", "Tomorrow"); saveDeals(deals); alertNote("Moved to tomorrow ✓"); show();
+}
+function doneNext(id) {
+  const d = deals.find(x => x.id === id);
+  (d.activity = d.activity || []).unshift({ icon: "✓", text: d.next.title.split(" · ")[0] + " done", sub: d.next.note, date: "Today" });
+  d.next = null; d.lastActivity = "today"; saveDeals(deals);
+  alertNote("Done ✓ Now add the next step (it's required)"); show();
+}
+function saveNext(id) {
+  const v = document.getElementById("next-input").value.trim();
+  if (!v) { alertNote("Write the next step first"); return; }
+  const d = deals.find(x => x.id === id);
+  d.next = { title: "Next step · Tomorrow", note: v }; d.attention = false; d.lastActivity = "today";
+  (d.activity = d.activity || []).unshift({ icon: "→", text: "Next step added", sub: v, date: "Today" });
+  saveDeals(deals); alertNote("Saved ✓"); show();
 }
 
 // ---------- Screen: 06 Quotation ----------
@@ -569,58 +794,58 @@ function quoteScreen(id) {
   const discountValue = Math.round(subtotal * q.discount / 100);
   const total = subtotal - discountValue;
   const canSend = role === "rep" && (q.status === "Approved" || q.discount <= settings.repDiscountLimit);
-  const approvalCard =
-    (q.status === "Pending" && role === "manager") ? `
-      <div class="list-row"><span class="muted">Requested</span><span class="number-mono">${q.discount}%</span></div>
-      <div class="list-row"><span class="muted">Rep limit</span><span class="number-mono">${settings.repDiscountLimit}%</span></div>
-      <div class="list-row"><span class="muted">Requested by</span><span>${d.owner || "Ahmed Hassan"}</span></div>
-      <textarea id="manager-note" placeholder="Note to the rep (optional)"></textarea>
-      <div class="row-gap"><button class="btn btn-secondary" style="flex:1" onclick="rejectDiscount('${d.id}')">Reject</button>
-        <button class="btn btn-primary" style="flex:1" onclick="approveDiscount('${d.id}')">Approve</button></div>`
-  : q.status === "Pending" ? `
-      <div class="list-row"><span class="muted">Requested</span><span class="number-mono">${q.discount}%</span></div>
-      <div class="list-row"><span class="muted">Your limit</span><span class="number-mono">${settings.repDiscountLimit}%</span></div>
-      <div class="list-row"><span class="muted">Sent to</span><span>Hany Fouad · Sales Manager</span></div>
-      <button class="btn btn-secondary" onclick="cancelDiscount('${d.id}')">Cancel request</button>`
-  : q.status === "Approved" ? `<p style="margin:0">Hany Fouad approved ${q.discount}%. ${role === "rep" ? "You can send it now." : ""} ${q.managerNote || ""}</p>`
-  : q.status === "Rejected" ? `<p style="margin:0">Hany Fouad rejected ${q.discount}%. ${q.managerNote || ""}</p>
-      <button class="btn btn-primary" onclick="requestDiscount('${d.id}')">Request again</button>`
-  : `<p class="muted" style="margin:0">Discount above ${settings.repDiscountLimit}% needs the manager's approval.</p>
-      <button class="btn btn-primary" onclick="requestDiscount('${d.id}')">Request ${q.discount}% discount</button>`;
+  const owner = (d.owner || "Ahmed Hassan").split(" ");
+  const pill = { Pending: ["Pending", "att-hot"], Approved: ["Approved", "att-good"], Rejected: ["Rejected", "att-bad"], Draft: ["Draft", "st-muted"] }[q.status];
+  const rows = list => `<div class="qa-box ${q.status === "Approved" ? "good" : q.status === "Rejected" ? "bad" : ""}">${list.map(([k, v]) =>
+    `<div class="info-row"><span class="muted">${k}</span><b>${v}</b></div>`).join("")}</div>`;
+  const approval =
+    q.status === "Pending" ? rows([["Requested", q.discount + "%"], [role === "rep" ? "Your limit" : "Rep limit", settings.repDiscountLimit + "%"],
+                                   ["Reason", q.reason || "Large order"], ["Sent to", "Sales manager · yesterday"]])
+      + (role === "manager"
+        ? `<div class="row-between"><button class="btn btn-secondary qa-btn bad-text" onclick="rejectDiscount('${d.id}')">Reject</button>
+           <button class="btn btn-primary qa-btn" onclick="approveDiscount('${d.id}')">Approve</button></div>`
+        : `<div><button class="btn btn-secondary qa-btn" onclick="cancelDiscount('${d.id}')">Cancel request</button></div>`)
+    : q.status === "Approved" ? rows([["Approved", q.discount + "%"], ["Approved by", "Hany Fouad · today"]].concat(q.managerNote ? [["Note", q.managerNote.replace("Note: ", "")]] : []))
+      + (role === "rep" ? `<div class="caption muted">You can send the quotation to ${d.company} now.</div>` : "")
+    : q.status === "Rejected" ? rows([["Rejected", q.discount + "%"], ["By", "Hany Fouad · today"]].concat(q.managerNote ? [["Note", q.managerNote.replace("Note: ", "")]] : []))
+      + (role === "rep" ? `<div><button class="btn btn-primary qa-btn" onclick="requestDiscount('${d.id}')">Request again</button></div>` : "")
+    : `<div class="caption muted">A discount above ${settings.repDiscountLimit}% needs the manager's approval.</div>`
+      + (role === "rep" ? `<div><button class="btn btn-primary qa-btn" onclick="requestDiscount('${d.id}')">Request ${q.discount}% discount</button></div>` : "");
   return `
-    <div class="caption muted"><a class="link" href="#pipeline">Pipeline</a> / <a class="link" href="#deal/${d.id}">${d.company} · ${d.title}</a> / ${q.id}</div>
+    <div class="caption muted"><a class="link-plain muted" href="#pipeline">Pipeline</a> / <a class="link-plain muted" href="#deal/${d.id}">${d.company} · ${d.title}</a> / <b class="ink">${q.id}</b></div>
     <div class="deal-header">
       <div>
-        <h1 class="display-h2" style="margin:0">Quotation ${q.id} ${quoteTag(q.status)}</h1>
-        <div class="muted">${d.company} · Created ${q.created} · Valid until ${q.validUntil} · By ${d.owner || "Ahmed Hassan"}</div>
+        <h1 class="ov-title">Quotation ${q.id} ${quoteTag(q.status)}</h1>
+        <div class="caption muted deal-meta"><span>${d.company}</span><span>Created <b class="ink">${q.created}</b></span>
+          <span>Valid until <b class="ink">${q.validUntil}</b></span><span>By ${owner[0]} ${owner[1][0]}.</span></div>
       </div>
       <div class="row-gap">
-        <button class="btn btn-secondary">Download PDF</button>
-        <button class="btn btn-primary" ${canSend ? "" : "disabled"} onclick="sendQuote('${d.id}')">Send to client</button>
+        <button class="btn btn-secondary qa-btn" onclick="alertNote('PDF download is not part of the demo')">Download PDF</button>
+        <button class="btn btn-primary qa-btn" ${canSend ? "" : "disabled"} onclick="sendQuote('${d.id}')">Send to client</button>
       </div>
     </div>
-    <div class="two-cols">
+    <div class="deal-cols">
       <div class="col">
-        <section class="panel">
-          <div class="title-h3">Products</div>
-          <table class="table">
-            <tr><th>Product</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total</th></tr>
-            ${q.lines.map(l => `<tr><td><div class="body-bold">${l.product}</div><div class="caption muted">${l.unit}</div></td>
-              <td class="num number-mono">${num(l.qty)}</td><td class="num number-mono">${num(l.price)}</td>
-              <td class="num number-mono">${num(l.qty * l.price)}</td></tr>`).join("")}
+        <section class="ov-card">
+          <div class="row-between"><span class="ov-card-title">Products</span>
+            ${role === "rep" ? `<button class="btn btn-secondary" onclick="alertNote('Adding products is not part of the demo')">+ Add product</button>` : `<span class="tag tag-good">${q.lines.length}</span>`}</div>
+          <table class="table q-table">
+            <tr><th>Product</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Total</th></tr>
+            ${q.lines.map(l => `<tr><td><div class="ord-co">${l.product}</div><div class="caption muted">${l.unit}</div></td>
+              <td class="num">${num(l.qty)}</td><td class="num">${num(l.price)}</td><td class="num">${num(l.qty * l.price)}</td></tr>`).join("")}
           </table>
         </section>
       </div>
-      <div class="col col-side">
-        <section class="panel">
-          <div class="title-h3">Summary</div>
-          <div class="list-row"><span class="muted">Subtotal</span><span class="number-mono">EGP ${num(subtotal)}</span></div>
-          <div class="list-row"><span class="muted">Discount ${q.discount}%</span><span class="number-mono" style="color:var(--color-status-bad)">− ${num(discountValue)}</span></div>
-          <div class="list-row"><span class="body-bold">Total</span><span class="number-mono body-bold">EGP ${num(total)}</span></div>
+      <div class="col deal-side">
+        <section class="ov-card">
+          <div class="ov-card-title">Summary</div>
+          <div class="info-row"><span class="muted">Subtotal</span><b>EGP ${num(subtotal)}</b></div>
+          <div class="info-row"><span class="muted">Discount ${q.discount}%</span><span class="q-disc">– ${num(discountValue)}</span></div>
+          <div class="info-row q-total"><span class="muted">Total</span><b>EGP ${num(total)}</b></div>
         </section>
-        <section class="panel ${q.status === "Pending" ? "panel-hot" : ""}">
-          <div class="title-h3">Discount approval</div>
-          ${approvalCard}
+        <section class="ov-card">
+          <div class="row-between"><span class="ov-card-title">Discount approval</span><span class="att-tag ${pill[1]}">${pill[0]}</span></div>
+          ${approval}
         </section>
       </div>
     </div>`;
@@ -628,7 +853,7 @@ function quoteScreen(id) {
 function setQuote(id, changes, activityText) {
   const d = deals.find(x => x.id === id);
   Object.assign(d.quotation, changes);
-  if (activityText) (d.activity = d.activity || []).unshift({ text: activityText, date: "Today" });
+  if (activityText) (d.activity = d.activity || []).unshift({ icon: "%", text: activityText, date: "Today" });
   saveDeals(deals);
   show();
 }
@@ -647,28 +872,33 @@ function requestDiscount(id) { const d = deals.find(x => x.id === id); setQuote(
 function cancelDiscount(id)  { setQuote(id, { status: "Draft" }, "Discount request cancelled"); }
 function sendQuote(id)       { const d = deals.find(x => x.id === id); setQuote(id, {}, "Quotation " + d.quotation.id + " sent to client"); alertNote("Sent to " + d.company + " ✓"); }
 function alertNote(text) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
   const n = document.createElement("div"); n.className = "toast"; n.textContent = text;
   document.body.appendChild(n); setTimeout(() => n.remove(), 2200);
 }
 
 // ---------- 10 Lost reason (modal) ----------
+const REASON_LABEL = { "No budget": "No budget right now", "No response": "No response from client" };
 function openLostModal(id) {
   const d = deals.find(x => x.id === id);
   document.getElementById("modal-root").innerHTML = `
     <div class="dim" onclick="closeModal()"></div>
-    <div class="modal">
-      <div class="modal-head"><span class="title-h3">Mark deal as lost</span>
-        <button class="icon-btn" onclick="closeModal()">✕</button></div>
-      <p class="muted" style="margin:0">${d.company} · ${d.title} · ${money(d.value)}</p>
-      <div class="body-bold">Why was it lost? <span class="caption muted">(required)</span></div>
+    <div class="modal lost-modal">
+      <div class="modal-head"><div><div class="ov-title">Mark deal as lost</div>
+        <div class="muted" style="margin-top:6px">${d.company} · ${d.title} · EGP ${num(d.value)}</div></div>
+        <button class="close-btn" onclick="closeModal()">✕</button></div>
+      <div class="caption-bold">Why was it lost? ${settings.lostReasonRequired ? '<span class="hot-text">(required)</span>' : ""}</div>
       <div class="reasons">
-        ${LOST_REASONS.map(r => `<label class="reason"><input type="radio" name="reason" value="${r}"> ${r}</label>`).join("")}
+        ${LOST_REASONS.map(r => `<label class="reason2"><input type="radio" name="reason" value="${r}"><i></i>${REASON_LABEL[r] || r}</label>`).join("")}
       </div>
-      <textarea id="lost-notes" placeholder="Notes (optional)"></textarea>
-      <div id="lost-error" class="caption" style="color:var(--color-status-bad)"></div>
+      <div class="caption-bold">Notes</div>
+      <textarea id="lost-notes" class="field" placeholder="Client asked for 15%. Our approved limit was 12%."></textarea>
+      <label class="follow"><input type="checkbox" id="lost-follow" checked><i>✓</i>Remind me to follow up in ${settings.followUpDays} days</label>
+      <div class="caption muted" style="margin-top:-8px">Adds a call to Activities on Mar 9. ${d.company} stays a client.</div>
+      <div id="lost-error" class="caption bad-text"></div>
       <div class="modal-foot">
-        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-danger" onclick="markLost('${d.id}')">Mark as lost</button>
+        <button class="btn btn-secondary qa-btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-danger qa-btn" onclick="markLost('${d.id}')">Mark as lost</button>
       </div>
     </div>`;
 }
@@ -682,15 +912,21 @@ function markLost(id) {
   d.stage = "Lost";
   d.lostReason = picked ? picked.value : "Other";
   d.attention = false;
-  (d.activity = d.activity || []).unshift({ text: "Marked as lost · " + d.lostReason, date: "Today" });
+  const note = document.getElementById("lost-notes").value.trim();
+  (d.activity = d.activity || []).unshift({ icon: "✕", text: "Marked as lost", sub: (REASON_LABEL[d.lostReason] || d.lostReason) + (note ? " · " + note : ""), date: "Today" });
+  if (document.getElementById("lost-follow").checked) {
+    activities.push({ id: "f" + Date.now(), group: "Later", time: "Mar 9", type: "CALL", title: "Follow up after the lost deal", company: d.company, link: null, done: false });
+    saveKey("sellora-activities-v2", activities);
+  }
   saveDeals(deals);
+  alertNote("Marked as lost" + (document.getElementById("lost-follow").checked ? " · follow-up added for Mar 9" : ""));
   location.hash = "#pipeline";
 }
 function markWon(id) {
   const d = deals.find(x => x.id === id);
   d.stage = "Won";
   d.attention = false;
-  (d.activity = d.activity || []).unshift({ text: "Marked as won", date: "Today" });
+  (d.activity = d.activity || []).unshift({ icon: "★", text: "Marked as won", sub: "By Ahmed H.", date: "Today" });
   saveDeals(deals);
   location.hash = "#pipeline";
 }

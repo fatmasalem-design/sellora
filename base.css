@@ -239,3 +239,286 @@ textarea { font: inherit; border: 1px solid var(--color-border-subtle); border-r
 .why ul { margin: 4px 0 0; padding-left: 18px; }
 .table th, .table td { padding-right: 16px; }
 .table th:last-child, .table td:last-child { padding-right: 0; }
+
+/* ---------- 11 Analytics (matches the Figma frame) ---------- */
+.an-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.an-head .caption, .an-kpi .caption, .an-card > div > .caption, .an-card > .caption { color: var(--color-text-secondary); }
+.an-actions { display: flex; gap: 20px; }
+.seg { display: flex; gap: 4px; padding: 8px 16px; background: var(--color-bg-surface);
+       border: 1px solid var(--color-border-subtle); border-radius: 10px; }
+.seg-btn { font: 500 14px/20px var(--font-main); border: 0; background: none; padding: 6px 6px; border-radius: 8px;
+           cursor: pointer; color: var(--color-text-primary); }
+.seg-btn.on { background: var(--color-brand-soft); color: var(--color-brand-primary); }
+.btn-tall { padding: 14px 20px; font-weight: 500; }
+.an-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.an-kpi { background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: 12px;
+          padding: 16px; display: flex; flex-direction: column; gap: 8px; min-height: 88px; }
+.an-big { font: 700 30px/36px var(--font-main); }
+.an-big.bad { color: var(--color-status-bad); }
+.an-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.an-card { background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: 12px;
+           padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.an-rows { display: flex; flex-direction: column; gap: 12px; }
+.lost-row { display: grid; grid-template-columns: 180px 1fr 100px; gap: 12px; align-items: center; color: var(--color-text-secondary); }
+.funnel-row { display: grid; grid-template-columns: 110px 1fr 100px; gap: 12px; align-items: center; color: var(--color-text-secondary); }
+.funnel-row.won { color: var(--color-text-primary); font-weight: 700; }
+.an-val { text-align: right; color: var(--color-text-secondary); }
+.funnel-row.won .an-val { color: var(--color-text-secondary); font-weight: 400; }
+.track { height: 10px; border-radius: 99px; background: var(--color-border-subtle); overflow: hidden; }
+.track-tall { height: 28px; }
+.fill { height: 100%; border-radius: 99px; }
+.fill-bad { background: var(--color-status-bad); }
+.fill-gray { background: var(--color-text-secondary); }
+.fill-brand { background: var(--color-brand-primary); }
+.fill-soft { background: var(--color-brand-soft); }
+.fill-track { background: var(--color-border-subtle); }
+.track-tall .fill-soft { border-radius: 8px; box-shadow: inset -3px 0 0 var(--color-brand-primary); }
+.track-tall .fill-brand { border-radius: 8px; }
+.an-insight { background: var(--color-accent-hot-soft); color: var(--color-accent-hot); border-radius: 10px;
+              padding: 10px 14px; font-size: 13px; }
+.ink { color: var(--color-text-primary); }
+.stack { display: flex; height: 28px; border-radius: 99px; overflow: hidden; background: var(--color-border-subtle); }
+.legend { display: flex; gap: 20px; color: var(--color-text-secondary); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
+.months { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; text-align: center; margin-top: 8px; }
+.month { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.month b { font-weight: 500; font-size: 15px; }
+.month-bar { width: 56px; background: var(--color-brand-primary); border-radius: 4px 4px 0 0; }
+.month span { font-size: 13px; }
+.rep-table td { padding: 14px 16px 14px 0; }
+.rep-table .caption-bold { font: 600 12px/16px var(--font-main); }
+.rep-table tr.total td { font-weight: 700; border-top: 1px solid var(--color-border-subtle); }
+.rep-table tr.total td.caption { font-weight: 400; }
+
+/* ---------- 03 Manager Overview (matches the Figma frame) ---------- */
+.ov-title { font: 600 26px/34px var(--font-main); margin: 0; }
+.ov-drop { padding: 12px 18px; font-weight: 500; }
+.ov-kpi { background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: 12px;
+          padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ov-big { font: 600 30px/38px var(--font-main); }
+.ov-bar { height: 8px; border-radius: 99px; background: var(--color-border-subtle); overflow: hidden; }
+.ov-bar div { height: 100%; background: var(--color-brand-primary); }
+.ov-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ov-card { background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: 12px;
+           padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+.ov-card-title { font: 500 18px/26px var(--font-main); display: flex; align-items: center; gap: 8px; }
+.link-plain { color: inherit; text-decoration: none; }
+.dec-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 12px 18px 22px;
+            border: 1px solid var(--color-border-subtle); border-radius: 10px; }
+.dec-item .caption { margin-top: 8px; }
+.dec-btns { display: flex; gap: 6px; }
+.btn-outline-brand { background: var(--color-bg-surface); color: var(--color-brand-primary);
+                     border-color: var(--color-border-subtle); padding: 12px 20px; text-decoration: none; }
+.btn-outline-brand:hover { background: var(--color-bg-app); }
+.btn-lg { padding: 12px 20px; }
+.ov-chart { flex: 1; background: var(--color-bg-app); border-radius: 4px; display: flex; justify-content: center;
+            align-items: flex-end; gap: 70px; padding: 24px 0 16px; min-height: 340px; }
+.ov-week { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; color: var(--color-text-secondary); }
+.ov-bars { display: flex; gap: 4px; align-items: flex-end; height: 230px; }
+.ov-bars div { width: 24px; border-radius: 3px 3px 0 0; }
+.dot-round { border-radius: 50%; }
+.ov-table th { font-size: 13px; }
+.ov-table td { padding-top: 14px; padding-bottom: 14px; }
+.ov-table th, .ov-table td { width: 20%; }
+
+/* ---------- 02 Rep Overview (matches the Figma frame) ---------- */
+.ai-pill { text-decoration: none; display: inline-block; padding: 6px 10px; font-size: 13px; }
+.rep-row { display: grid; grid-template-columns: 1fr 440px; gap: 16px; align-items: stretch; }
+.task2 { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 0;
+         border: 1px solid var(--color-border-subtle); border-radius: 8px; min-height: 40px; }
+.task2-time { flex: 0 0 100px; text-align: center; color: var(--color-text-secondary); }
+.task2-text { flex: 1; }
+.task2-text .caption { margin-top: 2px; }
+.task2-overdue { background: var(--color-accent-hot-soft); border-color: var(--color-accent-hot); }
+.task2-overdue .task2-time { color: var(--color-accent-hot); font-weight: 600; }
+.task2-done .body-bold { text-decoration: line-through; color: var(--color-text-secondary); }
+.task-btn { padding: 10px 18px; text-decoration: none; }
+.att-item { border: 1px solid var(--color-border-subtle); border-radius: 10px; padding: 18px 16px 12px;
+            display: flex; flex-direction: column; gap: 6px; }
+.att-btns { display: flex; gap: 6px; align-items: center; }
+.att-item .att-btns { margin-top: 12px; }
+.att-tag { font: 600 13px/18px var(--font-main); padding: 10px 14px; border-radius: 8px; }
+.att-hot  { background: var(--color-accent-hot-soft); color: var(--color-accent-hot); }
+.att-good { background: var(--color-brand-soft); color: var(--color-brand-primary); }
+.att-bad  { background: var(--color-status-bad-soft); color: var(--color-status-bad); }
+.att-btn { padding: 10px 18px; font-weight: 500; text-decoration: none; }
+.task2-overdue .task-btn { min-width: 104px; }
+
+/* ---------- 04 Orders (matches the Figma frame) ---------- */
+.ord-bar { display: flex; gap: 12px; align-items: stretch; }
+.ord-tab { font: 500 14px/20px var(--font-main); padding: 12px 22px; border-radius: 10px; cursor: pointer;
+           border: 1px solid var(--color-border-subtle); background: var(--color-bg-surface); color: var(--color-text-primary); white-space: nowrap; }
+.ord-tab b { font-weight: 500; margin-left: 8px; padding: 2px 9px; border-radius: 99px; background: var(--color-border-subtle); }
+.ord-tab.on { background: var(--color-brand-primary); border-color: var(--color-brand-primary); color: var(--color-text-on-brand); padding: 12px 14px; }
+.ord-tab.on b { background: rgba(255,255,255,.15); }
+.ord-tab.hot:not(.on) { border-color: var(--color-accent-hot); color: var(--color-accent-hot); }
+.ord-tab.hot b { background: var(--color-accent-hot-soft); color: var(--color-accent-hot); }
+.ord-search { flex: 1; display: flex; align-items: center; background: var(--color-bg-surface); border-radius: 10px; padding: 0 14px; }
+.ord-search input { flex: 1; border: 0; outline: 0; font: 500 15px/20px var(--font-main); background: none; }
+.ord-search span { font-size: 22px; color: var(--color-text-primary); }
+.ord-card { padding: 32px 16px 36px; }
+.ord-table td { padding-top: 12px; padding-bottom: 10px; font-size: 15px; }
+.ord-table .ord-co { font: 500 13px/18px var(--font-main); }
+.ord-table .caption { font-size: 12px; }
+.ord-table .center { text-align: center; }
+.ord-attn td:first-child { box-shadow: inset 3px 0 0 var(--color-accent-hot); padding-left: 6px; }
+.ord-table td:first-child, .ord-table th:first-child { padding-left: 6px; }
+.status-pill { display: inline-block; min-width: 150px; font: 600 14px/18px var(--font-main); padding: 4px 12px; border-radius: 99px; }
+.st-muted { background: var(--color-border-subtle); color: var(--color-text-secondary); }
+.st-warn { background: var(--color-status-warn-soft); color: var(--color-status-warn); }
+.st-blue { background: #E3F0FD; color: #1976D2; }
+.bad-text { color: var(--color-status-bad); }
+.pager { display: flex; gap: 6px; align-items: center; }
+.pager button { border: 0; background: none; font: 500 14px var(--font-main); color: var(--color-text-secondary); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; }
+.pager button.on { background: var(--color-brand-soft); color: var(--color-brand-primary); }
+.pager button:disabled { opacity: .35; cursor: default; }
+.pager button:first-child, .pager button:last-child { font-size: 22px; color: var(--color-text-primary); }
+.ord-table th { font-size: 13px; }
+
+/* ---------- 05 Deal details (matches the Figma frame) ---------- */
+.deal-meta { display: flex; gap: 14px; margin-top: 6px; }
+.deal-lost { color: var(--color-status-bad); font-weight: 500; padding: 10px 20px; font-size: 13px; }
+.deal-won { font-weight: 500; padding: 10px 20px; font-size: 13px; }
+.stage-bar2 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.stage2 { text-align: center; padding: 14px; border-radius: 4px; font: 600 13px/20px var(--font-main); }
+.st-past { background: var(--color-brand-soft); color: var(--color-brand-primary); }
+.st-now { background: var(--color-brand-primary); color: var(--color-text-on-brand); }
+.st-next { background: var(--color-bg-app); border: 1px solid var(--color-border-subtle); color: var(--color-text-secondary); }
+.st-lost { background: var(--color-status-bad-soft); color: var(--color-status-bad); }
+.deal-cols { display: flex; gap: 16px; align-items: flex-start; }
+.deal-side { flex: 0 0 450px; }
+.na-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 12px 12px 28px;
+          background: var(--color-brand-soft); border: 1px solid var(--color-brand-primary); border-radius: 8px; }
+.na-empty, .na-form { padding: 12px; }
+.na-btn { padding: 12px 20px; }
+.na-btn.brand { color: var(--color-brand-primary); }
+.pill { border-radius: 99px; text-decoration: none; font-weight: 500; padding: 6px 8px; }
+.act-row { display: flex; align-items: center; gap: 28px; padding: 12px 10px; }
+.act-icon { flex: 0 0 30px; height: 30px; border-radius: 50%; border: 1px solid var(--color-border-subtle);
+            display: grid; place-items: center; font-size: 13px; }
+.info-row { display: flex; justify-content: space-between; padding: 6px 2px; }
+.contact-row { display: flex; align-items: center; gap: 12px; padding: 8px 0 8px 10px; }
+.contact-row .avatar { width: 36px; height: 36px; }
+
+/* ---------- 06 Quotation (matches the Figma frame) ---------- */
+.qa-box { background: var(--color-accent-hot-soft); border: 1px solid var(--color-accent-hot); border-radius: 8px; padding: 8px 14px; }
+.qa-box.good { background: var(--color-brand-soft); border-color: var(--color-brand-primary); }
+.qa-box.bad { background: var(--color-status-bad-soft); border-color: var(--color-status-bad); }
+.qa-box .info-row { padding: 8px 0; }
+.qa-btn { padding: 10px 20px; font-weight: 500; }
+.q-table td { padding-top: 12px; padding-bottom: 10px; font-size: 15px; }
+.q-disc { color: var(--color-status-bad); font: 500 18px/24px var(--font-main); }
+.q-total { border-top: 1px solid var(--color-border-subtle); padding-top: 14px; }
+
+/* ---------- 07 Companies (matches the Figma frame) ---------- */
+.comp-search { flex: 0 0 46%; }
+.comp-tab { padding: 12px 30px; font-weight: 600; font-size: 13px; }
+.comp-tab.on { padding: 12px 30px; }
+.comp-card { padding: 20px 16px 8px; }
+.comp-table td { padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
+.comp-name { display: flex; align-items: center; gap: 12px; }
+.comp-av { width: 36px; height: 36px; background: var(--color-brand-primary); color: var(--color-text-on-brand); }
+.comp-tag { padding: 4px 16px; border-radius: 99px; }
+
+/* ---------- 08 Company profile (matches the Figma frame) ---------- */
+.pill-btn { border-radius: 99px; padding: 8px 18px; font-weight: 500; text-decoration: none; }
+.co-deals .status-pill { min-width: 120px; font-size: 15px; }
+.act-line { border-bottom: 1px solid var(--color-border-subtle); padding: 16px 10px; }
+.act-line:last-child { border-bottom: 0; }
+.co-deals .center { text-align: center; }
+
+/* ---------- 09 Activities (matches the Figma frame) ---------- */
+.act-list { gap: 12px; padding: 24px; }
+.act-group { font: 500 15px/20px var(--font-main); color: var(--color-text-secondary); display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.act-group:first-child { margin-top: 0; }
+.act-group.hot { color: var(--color-accent-hot); font-weight: 600; }
+.act-group .count { font-size: 12px; padding: 2px 9px; border-radius: 99px; background: var(--color-border-subtle); color: var(--color-text-primary); }
+.act-group.hot .count { background: var(--color-accent-hot-soft); color: var(--color-accent-hot); }
+.act2 { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 8px; }
+.act2-overdue { box-shadow: inset 4px 0 0 var(--color-accent-hot); }
+.act2-overdue .act2-time { color: var(--color-accent-hot); font-weight: 500; }
+.check { flex: 0 0 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--color-border-subtle); background: var(--color-bg-surface);
+         cursor: pointer; color: #fff; font-size: 12px; padding: 0; margin-left: 6px; }
+.check:hover { border-color: var(--color-brand-primary); }
+.check.on { background: var(--color-brand-primary); border-color: var(--color-brand-primary); cursor: default; }
+.act2-time { flex: 0 0 56px; text-align: center; color: var(--color-text-secondary); }
+.type-circle { flex: 0 0 36px; height: 36px; border-radius: 50%; background: var(--color-brand-soft); color: var(--color-brand-primary);
+               display: grid; place-items: center; font: 600 10px/12px var(--font-main); }
+.act2-title { font: 600 14px/20px var(--font-main); }
+.act2-done .act2-title { text-decoration: line-through; color: var(--color-text-secondary); }
+.act2-sub .link { font-weight: 600; }
+.act-log { min-width: 90px; }
+.week-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.week-boxes div { background: var(--color-bg-app); border: 1px solid var(--color-border-subtle); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.week-boxes b { font: 600 28px/34px var(--font-main); }
+.week-boxes span { font-size: 12px; color: var(--color-text-secondary); }
+.week-boxes .hot b { color: var(--color-accent-hot); }
+.log-types { display: flex; justify-content: space-between; gap: 8px; }
+.log-type { font: 500 14px/20px var(--font-main); padding: 8px 16px; border-radius: 8px; border: 1px solid var(--color-border-subtle);
+            background: var(--color-bg-surface); cursor: pointer; flex: 1; }
+.log-type.on { background: var(--color-brand-soft); border-color: var(--color-brand-primary); color: var(--color-brand-primary); }
+#log-card label { margin-bottom: -6px; }
+#log-card textarea { min-height: 70px; }
+.date-field { flex: 0 0 90px; width: 90px; }
+.hot-text { color: var(--color-accent-hot); }
+
+/* ---------- 10 Lost reason modal (matches the Figma frame) ---------- */
+.lost-modal { padding: 44px 28px 36px; gap: 16px; }
+.lost-modal .modal-head { align-items: flex-start; padding-left: 10px; }
+.close-btn { width: 32px; height: 32px; border: 1px solid var(--color-border-subtle); border-radius: 6px; background: #fff; cursor: pointer; }
+.caption-bold { font: 600 12px/16px var(--font-main); }
+.reason2 { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--color-border-subtle); border-radius: 8px;
+           cursor: pointer; font-size: 13px; }
+.reason2 input { display: none; }
+.reason2 i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--color-border-subtle); box-sizing: border-box; }
+.reason2:has(input:checked) { border-color: var(--color-brand-primary); background: var(--color-bg-surface); }
+.reason2:has(input:checked) i { border: 6px solid var(--color-brand-primary); }
+.lost-modal textarea { min-height: 70px; }
+.follow { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.follow input { display: none; }
+.follow i { width: 20px; height: 20px; border-radius: 4px; border: 1.5px solid var(--color-border-subtle); display: grid; place-items: center;
+            font: 700 12px/1 var(--font-main); font-style: normal; color: transparent; }
+.follow:has(input:checked) i { background: var(--color-brand-primary); border-color: var(--color-brand-primary); color: #fff; }
+
+/* ---------- 12 Team & Settings (matches the Figma frame) ---------- */
+.set-tabs { display: flex; gap: 12px; border-bottom: 1px solid var(--color-border-subtle); }
+.set-tabs button { border: 0; background: none; font: 500 14px/20px var(--font-main); padding: 10px 14px 16px; cursor: pointer; color: var(--color-text-primary); }
+.set-tabs button.on { color: var(--color-brand-primary); box-shadow: inset 0 -3px 0 var(--color-brand-primary); }
+.team-card { padding: 24px 16px 20px; }
+.team-table td { padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
+.team-table .center { text-align: center; }
+.role-pill { min-width: 120px; font-weight: 500; }
+.st-small { min-width: 80px; text-align: center; font-size: 12px; padding: 8px 18px; }
+.av-gray { background: var(--color-border-subtle); color: var(--color-text-secondary); }
+.dots { border: 0; background: none; font-size: 18px; cursor: pointer; color: var(--color-text-secondary); }
+.rule { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 10px; }
+.rule .caption { margin-top: 4px; font-size: 13px; }
+.rule-box { display: flex; align-items: center; border: 1px solid var(--color-border-subtle); border-radius: 8px; padding: 6px 10px; font-weight: 600; }
+.rule-box input { width: 36px; border: 0; outline: 0; font: 600 14px var(--font-main); text-align: right; background: none; -moz-appearance: textfield; }
+.rule-box input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+/* ---------- 13 AI Next best actions (matches the Figma frame) ---------- */
+.ai-title { font-size: 28px; line-height: 36px; }
+.ai2 { gap: 12px; }
+.ai2.selected { border-color: var(--color-brand-primary); box-shadow: 0 0 0 1px var(--color-brand-primary); }
+.ai2-title { font-size: 16px; }
+.why2 { background: var(--color-border-subtle); border-radius: 10px; padding: 14px 16px; }
+.why2 ul { margin: 6px 0 0; padding-left: 18px; color: var(--color-text-secondary); }
+#draft label { margin-bottom: -6px; }
+.draft-text { min-height: 210px; line-height: 22px; }
+.thumb { width: 40px; height: 40px; border: 1px solid var(--color-border-subtle); border-radius: 8px; background: #fff; cursor: pointer; font-size: 16px; filter: grayscale(1); }
+.thumb.on { border-color: var(--color-brand-primary); background: var(--color-brand-soft); filter: none; }
+
+/* ---------- 01 Pipeline (matches the Figma frame) ----------
+   Your .deal-card lines above stay the same; these only add size inside the board */
+.pipe-title { font-size: 28px; line-height: 36px; font-weight: 700; }
+.column { padding: 20px 10px; gap: 12px; min-height: 600px; border-radius: 10px; }
+.column-head { padding: 0 6px 40px; }
+.col-title { font: 500 19px/26px var(--font-main); }
+.col-total { font: 400 15px/20px var(--font-main); }
+.column-won { border-color: #9FD9C6; }
+.column .deal-card { padding: 16px; border-radius: 14px; }
+.column .deal-card .body-bold { font: 600 15px/22px var(--font-main); }
+.column .deal-card .caption { font-size: 13px; line-height: 20px; }
+.card-value { font: 400 15px/20px var(--font-main); }
+.column .deal-card .tag { font-weight: 400; font-size: 13px; padding: 3px 9px; }
