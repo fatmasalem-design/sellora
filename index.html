@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sellora</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+
+  <!-- Top nav  (= your Top nav frame) -->
+  <nav class="top-nav">
+    <div class="logo">Sellora</div>
+    <div class="tabs"></div>
+    <div class="nav-right">
+      <button class="btn btn-secondary btn-small" onclick="resetDemo()">Reset demo</button>
+      <div class="role-switch"><span class="caption muted">View as</span>
+        <button class="role-btn" data-role="rep" onclick="setRole('rep')">Rep</button>
+        <button class="role-btn" data-role="manager" onclick="setRole('manager')">Manager</button>
+      </div>
+      <div class="user"></div>
+    </div>
+  </nav>
+
+  <!-- Page content: each screen is drawn here by app.js -->
+  <main class="content"></main>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>

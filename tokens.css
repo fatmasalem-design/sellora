@@ -1,0 +1,41 @@
+/* ============================================================
+   tokens.css  =  your Figma Variables + Text styles
+   Each line = one variable. Same names as Figma, with - instead of /
+   e.g. Figma  color/brand/primary  ->  CSS  --color-brand-primary
+   Hex values copied from your Figma Variables (Dec 13).
+   ============================================================ */
+:root {
+  /* Colors */
+  --color-bg-app: #F6F4F1;
+  --color-bg-surface: #FFFFFF;
+  --color-brand-primary: #0E8A6B;
+  --color-brand-primary-hover: #0B7459;
+  --color-brand-soft: #DDF3EC;
+  --color-accent-hot: #E8742A;
+  --color-accent-hot-soft: #FCE9DA;
+  --color-status-warn: #B7791F;
+  --color-status-warn-soft: #FBF0DA;
+  --color-status-bad: #C0392B;
+  --color-status-bad-soft: #FBE5E2;
+  --color-text-primary: #1D2320;
+  --color-text-secondary: #646B66;
+  --color-text-on-brand: #FFFFFF;
+  --color-border-subtle: #E6E2DC;
+  --color-border-focus: #0E8A6B;
+  --color-ai-base: #5B46C9;
+  --color-ai-soft: #EEEAFB;
+
+  /* Fonts */
+  --font-main: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-number: "JetBrains Mono", monospace;
+}
+
+/* Text styles: same names as Figma (Display/H2 -> .display-h2) */
+.display-h1  { font: 800 32px/40px var(--font-main); }
+.display-h2  { font: 700 24px/32px var(--font-main); }
+.title-h3    { font: 600 18px/26px var(--font-main); }
+.body-regular{ font: 400 14px/22px var(--font-main); }
+.body-bold   { font: 700 14px/22px var(--font-main); }
+.caption     { font: 400 12px/16px var(--font-main); }
+.number-mono { font: 500 14px/20px var(--font-number); }
+.number-big  { font: 700 28px/36px var(--font-number); }
